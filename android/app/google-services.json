@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "213697380046",
+    "project_id": "school-guardian-248a7",
+    "storage_bucket": "school-guardian-248a7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:213697380046:android:aa1b67d13722af7a435a9f",
+        "android_client_info": {
+          "package_name": "com.example.school_guardian"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "213697380046-6t6ek69bv8oc3e1condetrrvqchco6qf.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.school_guardian",
+            "certificate_hash": "08700ee802d9a67b3e77afd3cff276fbdfa2dcaf"
+          }
+        },
+        {
+          "client_id": "213697380046-e91gi1r8p62os49a9r10gkv9ofa0hpb0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDA4SGz8YHXLmnYUdyMjT-FCC835mYgANw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "213697380046-e91gi1r8p62os49a9r10gkv9ofa0hpb0.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "213697380046-rsemlkii3r8tssk2mtamfkpbj4afki5g.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.schoolGuardian"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
