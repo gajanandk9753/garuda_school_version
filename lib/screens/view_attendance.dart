@@ -1,10 +1,10 @@
 import 'dart:io';
-import 'package:android_intent_plus/android_intent.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:csv/csv.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:school_guardian/custom/custom_container.dart';
 import 'package:intl/intl.dart';
@@ -86,26 +86,31 @@ class _ViewAttendanceState extends State<ViewAttendance> {
     });
 
     try {
-      // Request permission
-      if (await Permission.manageExternalStorage.isDenied) {
-        await Permission.manageExternalStorage.request();
+      // Android 11+ needs MANAGE_EXTERNAL_STORAGE
+      if (Platform.isAndroid) {
+        if (await Permission.manageExternalStorage.isDenied ||
+            await Permission.manageExternalStorage.isPermanentlyDenied) {
+          await Permission.manageExternalStorage.request();
+        }
+
+        if (!await Permission.manageExternalStorage.isGranted) {
+          setState(() {
+            _isSaving = false;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text("Storage permission denied"),
+              backgroundColor: Colors.red,
+            ),
+          );
+          return;
+        }
       }
 
-      if (!await Permission.manageExternalStorage.isGranted) {
-        final AndroidIntent intent = AndroidIntent(
-          action: 'android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION',
-        );
-        await intent.launch();
-        return;
-      }
-
-      // Get data from Firestore
-      QuerySnapshot snapshot = await FirebaseFirestore.instance
-          .collection("checkedStudents")
-          .get();
+      QuerySnapshot snapshot = await FirebaseFirestore.instance.collection("checkedStudents").get();
 
       List<List<dynamic>> rows = [
-        ["Date/Time", "Student Name", "DOB", "Entry Type", "Marked by"]
+        ["Date/Time", "Student Name", "Entry Type", "Marked by"]
       ];
 
       for (var doc in snapshot.docs) {
@@ -113,7 +118,6 @@ class _ViewAttendanceState extends State<ViewAttendance> {
         rows.add([
           data["timestamp"],
           data["name"],
-          data["dob"],
           data["entryType"],
           data["markedBy"]
         ]);
@@ -121,11 +125,15 @@ class _ViewAttendanceState extends State<ViewAttendance> {
 
       String csv = ListToCsvConverter().convert(rows);
 
-      // Save to app's external directory
-      Directory? dir = await getExternalStoragePublicDirectory('Download');
-      String fileName = 'attendance_data_${DateTime.now().millisecondsSinceEpoch}.csv';
-      String path = "${dir.path}/$fileName";
-      File file = File(path);
+      // Save to Downloads folder
+      Directory? dir;
+      if (Platform.isAndroid) {
+        dir = Directory('/storage/emulated/0/Download');
+      } else {
+        dir = await getApplicationDocumentsDirectory();
+      }
+
+      final file = File("${dir.path}/attendance_data${DateTime.now}.csv");
       await file.writeAsString(csv);
 
       setState(() {
@@ -134,7 +142,7 @@ class _ViewAttendanceState extends State<ViewAttendance> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text("Saved to ${file.path}"),
+          content: Text("attendance_data${DateTime.now()}.csv saved in Downloads folder."),
           backgroundColor: Colors.green,
         ),
       );

@@ -44,7 +44,7 @@ class _ScanIdState extends State<ScanIdCheckout> {
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message),backgroundColor: Colors.red,));
     setState(() {
       _isScanning = false;
     });
@@ -292,11 +292,11 @@ class _ScanIdState extends State<ScanIdCheckout> {
                   if(success){
                     _checkOut(name, dob, markedBy);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text("Check-out notification sent")),
+                      SnackBar(content: Text("Check-out notification sent"), backgroundColor: Colors.green,),
                     );
                   } else{
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text("Getting some error in sending notifications")),
+                      SnackBar(content: Text("Getting some error in sending notifications"),backgroundColor: Colors.red,),
                     );
                   }
                   setState(() {
@@ -304,7 +304,7 @@ class _ScanIdState extends State<ScanIdCheckout> {
                   });
                 } else {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text("Student not found or missing FCM token")),
+                    SnackBar(content: Text("Student not found or missing FCM token"), backgroundColor: Colors.red,),
                   );
                 }
               }
