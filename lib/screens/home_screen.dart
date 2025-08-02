@@ -202,7 +202,53 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               Container(
-                margin: EdgeInsets.only(top: 10,bottom: 10),
+                margin: EdgeInsets.only(top: 10),
+                width: screenWidth*0.7,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+
+                ),
+                child: Center(
+                    child: TextButton(
+                        onPressed: (){
+                          Navigator.pushNamed(context, "/add_visitor");
+                        },
+                        style: TextButton.styleFrom(
+                            overlayColor: Colors.blue[20]
+                        ),
+                        child: _isSigningOut? CircularProgressIndicator(color: Colors.blue,) : Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.list,
+                                  color: Colors.blue,
+                                ),
+                                SizedBox(width: 15,),
+                                Text(
+                                  "Add Visitors",
+                                  style: GoogleFonts.robotoCondensed(
+                                      color: Colors.black,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 17
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Icon(
+                              Icons.navigate_next,
+                              color: Colors.blue,
+                              size: 25,
+                            ),
+                          ],
+                        )
+                    )
+                ),
+              ),
+              Container(
+                margin: EdgeInsets.only(top: 10),
                 width: screenWidth*0.7,
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -228,7 +274,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 SizedBox(width: 15,),
                                 Text(
-                                  "Visitors",
+                                  "See Visitors",
                                   style: GoogleFonts.robotoCondensed(
                                       color: Colors.black,
                                       fontWeight: FontWeight.bold,

@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import 'package:school_guardian/custom/custom_container.dart';
 
 class AddVisitor extends StatefulWidget {
@@ -14,6 +16,7 @@ class _AddVisitorState extends State<AddVisitor> {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _purposeController = TextEditingController();
   bool _isLoading = false;
+  String? _entryType;
 
   void _showAlertDialog(String message) {
     showDialog(
@@ -47,7 +50,9 @@ class _AddVisitorState extends State<AddVisitor> {
   Future<void> _saveVisitor() async{
     String visitorName = _nameController.text.trim().toString();
     String purpose = _purposeController.text.trim().toString();
-
+    final now = DateTime.now();
+    final timestamp = "${DateFormat.Hms().format(now)} ${DateFormat('dd-MM-yyyy').format(now)}";
+    final markedBy = FirebaseAuth.instance.currentUser!.email.toString();
     if(visitorName.isEmpty || purpose.isEmpty){
       _showAlertDialog("Please add the requires fields");
       return;
@@ -61,7 +66,9 @@ class _AddVisitorState extends State<AddVisitor> {
       await FirebaseFirestore.instance.collection("Visitors").add({
         "visitorName": visitorName,
         "purpose" : purpose,
-        "timestamp": DateTime.now()
+        "entryType": _entryType,
+        "timestamp": timestamp,
+        "markedBy": markedBy,
       });
 
       setState(() {
@@ -95,8 +102,16 @@ class _AddVisitorState extends State<AddVisitor> {
           child: Column(
             children: [
               _buildAppBar(screenWidth),
-              SizedBox(height: 250,),
-              _buildAddVisitorBar()
+               Expanded(child: SingleChildScrollView(
+                 child: Column(
+                   children: [
+                     SizedBox(height: 200,),
+                     _buildAddVisitorBar(),
+                     SizedBox(height: 10,),
+                   ],
+                 ),
+               ))
+
             ],
           ),
         ),
@@ -185,6 +200,34 @@ class _AddVisitorState extends State<AddVisitor> {
                   ),
                 ),
                 cursorColor: Colors.blue,
+              ),
+              SizedBox(height: 20),
+              DropdownButtonFormField<String>(
+                value: _entryType,
+                decoration: InputDecoration(
+                  hintText: "Select In/Out",
+                  hintStyle: GoogleFonts.robotoCondensed(),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: Colors.black),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: Colors.blue),
+                  ),
+                ),
+                items: ['In', 'Out'].map((String value) {
+                  return DropdownMenuItem<String>(
+                    value: value,
+                    child: Text(value, style: GoogleFonts.robotoCondensed()),
+                  );
+                }).toList(),
+                onChanged: (String? newValue) {
+                  setState(() {
+                    _entryType = newValue;
+                  });
+                },
+                validator: (value) => value == null ? 'Please select In/Out' : null,
               ),
               SizedBox(height: 20),
               SizedBox(

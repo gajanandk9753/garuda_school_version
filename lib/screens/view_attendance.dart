@@ -110,7 +110,7 @@ class _ViewAttendanceState extends State<ViewAttendance> {
       QuerySnapshot snapshot = await FirebaseFirestore.instance.collection("checkedStudents").get();
 
       List<List<dynamic>> rows = [
-        ["Date/Time", "Student Name", "Entry Type", "Marked by"]
+        ["Date/Time", "Student Name","ID","Entry Type", "Marked by"]
       ];
 
       for (var doc in snapshot.docs) {
@@ -118,8 +118,9 @@ class _ViewAttendanceState extends State<ViewAttendance> {
         rows.add([
           data["timestamp"],
           data["name"],
+          data["id"],
           data["entryType"],
-          data["markedBy"]
+          data["markedBy"],
         ]);
       }
 
@@ -133,7 +134,7 @@ class _ViewAttendanceState extends State<ViewAttendance> {
         dir = await getApplicationDocumentsDirectory();
       }
 
-      final file = File("${dir.path}/attendance_data${DateTime.now}.csv");
+      final file = File("${dir.path}/attendance_data${DateFormat("dd-MM-yyyy").format(DateTime.timestamp())}.csv");
       await file.writeAsString(csv);
 
       setState(() {
@@ -142,7 +143,7 @@ class _ViewAttendanceState extends State<ViewAttendance> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text("attendance_data${DateTime.now()}.csv saved in Downloads folder."),
+          content: Text("attendance_data${DateFormat("dd-MM-yyyy").format(DateTime.timestamp())}.csv saved in Downloads folder."),
           backgroundColor: Colors.green,
         ),
       );
@@ -152,13 +153,12 @@ class _ViewAttendanceState extends State<ViewAttendance> {
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text("Error saving file: $e"),
+          content: Text("Error in saving file: $e"),
           backgroundColor: Colors.red,
         ),
       );
     }
   }
-
 
   @override
   void initState() {
@@ -498,9 +498,10 @@ class _ViewAttendanceState extends State<ViewAttendance> {
 
           return Container(
             width: screenWidth*0.95,
+            padding: EdgeInsets.only(bottom: 10),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(15)
+              borderRadius: BorderRadius.circular(10)
             ),
             child: SingleChildScrollView(
               scrollDirection:  Axis.horizontal,
@@ -547,19 +548,16 @@ class _ViewAttendanceState extends State<ViewAttendance> {
                   ],
                   rows:students.map((doc) {
                     final data = doc.data() as Map<String, dynamic>;
-                    final timestamp = data['timestamp'] as Timestamp?;
+                    final timestamp = data['timestamp']?? "N/A" ;
                     final name = data['name'] ?? 'N/A';
                     final entryType = data['entryType'] ?? 'N/A';
                     final markedBy = data['markedBy'] ?? "N/A";
-                    final formattedTime = timestamp != null
-                        ? DateFormat('M/dd/yy HH:mm').format(timestamp.toDate())
-                        : 'Unknown';
 
                     return DataRow(
                       cells: [
                         DataCell(
                             Text(
-                                formattedTime,
+                                timestamp,
                               style: GoogleFonts.raleway(
                                 fontSize: 17
                               ),
