@@ -113,8 +113,7 @@ class _ScanIdState extends State<ScanIdCheckin> {
         final name = entry['name'];
         final id = entry['id'];
         final dob = entry['dob'];
-        final now = DateTime.now();
-        final timestamp = "${DateFormat.Hms().format(now)} ${DateFormat('dd-MM-yyyy').format(now)}";
+        Timestamp timestamp = Timestamp.fromDate(DateTime.now());
 
         final fcmToken = await getFcmTokenFromFirestore(name,dob);
 
@@ -133,7 +132,7 @@ class _ScanIdState extends State<ScanIdCheckin> {
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Check-in successful for all scanned entries"), backgroundColor: Colors.green),
+        SnackBar(content: Text("Check-in successful for all entries"), backgroundColor: Colors.green),
       );
 
       setState(() {

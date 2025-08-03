@@ -115,8 +115,7 @@ class _ScanIdState extends State<ScanIdCheckout> {
         final name = entry['name'];
         final id = entry['id'];
         final dob = entry['dob'];
-        final now = DateTime.now();
-        final timestamp = "${DateFormat.Hms().format(now)} ${DateFormat('dd-MM-yyyy').format(now)}";
+        Timestamp timestamp = Timestamp.fromDate(DateTime.now());
 
         final fcmToken = await getFcmTokenFromFirestore(name,dob);
 
@@ -135,7 +134,7 @@ class _ScanIdState extends State<ScanIdCheckout> {
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Check-Out successful for all scanned entries"), backgroundColor: Colors.green),
+        SnackBar(content: Text("Check-Out successful for all entries",style: TextStyle(fontWeight: FontWeight.bold),), backgroundColor: Colors.green),
       );
 
       setState(() {
@@ -299,28 +298,6 @@ class _ScanIdState extends State<ScanIdCheckout> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildVisitorButton(double screenWidth){
-    return Container(
-      width: screenWidth * 0.6,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: TextButton(
-        onPressed: (){
-          Navigator.pushNamed(context, "/add_visitor");
-        },
-        child: Text(
-          "Add visitor",
-          style: GoogleFonts.robotoCondensed(
-            fontSize: 24,
-            color: Colors.black,
-          ),
-        ),
-      ),
     );
   }
 

@@ -548,7 +548,17 @@ class _ViewAttendanceState extends State<ViewAttendance> {
                   ],
                   rows:students.map((doc) {
                     final data = doc.data() as Map<String, dynamic>;
-                    final timestamp = data['timestamp']?? "N/A" ;
+                    final rawTimestamp = data["timestamp"];
+                    String timestamp;
+
+                    if (rawTimestamp is Timestamp) {
+                      timestamp = DateFormat('dd MMM yyyy, hh:mm a').format(rawTimestamp.toDate());
+                    } else if (rawTimestamp is String) {
+                      timestamp = rawTimestamp;
+                    } else {
+                      timestamp = "N/A";
+                    }
+
                     final name = data['name'] ?? 'N/A';
                     final entryType = data['entryType'] ?? 'N/A';
                     final markedBy = data['markedBy'] ?? "N/A";
