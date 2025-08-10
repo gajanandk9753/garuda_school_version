@@ -1,18 +1,21 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'package:school_guardian/screens/add_visitor.dart';
-import 'package:school_guardian/screens/auth_gate.dart';
-import 'package:school_guardian/screens/check_screen.dart';
-import 'package:school_guardian/screens/community_guidelines.dart';
+import 'package:school_guardian/screens/others/add_visitor.dart';
+import 'package:school_guardian/screens/others/auth_gate.dart';
+import 'package:school_guardian/screens/others/check_screen.dart';
+import 'package:school_guardian/screens/others/community_guidelines.dart';
+import 'package:school_guardian/screens/view_password/create_view_password.dart';
+import 'package:school_guardian/screens/view_password/edit_view_password.dart';
+import 'package:school_guardian/screens/view_password/enter_view_password.dart';
 import 'package:school_guardian/screens/home_screen.dart';
-import 'package:school_guardian/screens/login_screen.dart';
-import 'package:school_guardian/screens/profile_screen.dart';
-import 'package:school_guardian/screens/scan_id_checkIn.dart';
-import 'package:school_guardian/screens/scan_id_checkOut.dart';
-import 'package:school_guardian/screens/show_visitors.dart';
-import 'package:school_guardian/screens/sign_up.dart';
-import 'package:school_guardian/screens/splash_screen.dart';
-import 'package:school_guardian/screens/terms_of_use.dart';
+import 'package:school_guardian/screens/log_sign_in/login_screen.dart';
+import 'package:school_guardian/screens/others/profile_screen.dart';
+import 'package:school_guardian/screens/scan_id/scan_id_checkIn.dart';
+import 'package:school_guardian/screens/scan_id/scan_id_checkOut.dart';
+import 'package:school_guardian/screens/others/show_visitors.dart';
+import 'package:school_guardian/screens/log_sign_in/sign_up.dart';
+import 'package:school_guardian/screens/others/splash_screen.dart';
+import 'package:school_guardian/screens/others/terms_of_use.dart';
 import 'package:school_guardian/screens/view_attendance.dart';
 
 void main() async{
@@ -44,7 +47,9 @@ class MyApp extends StatelessWidget {
         "/visitors" : (context) => ShowVisitors(),
         "/check" : (context) => CheckScreen(),
         "/checkIn": (context) => ScanIdCheckin(),
-        "/checkOut": (context) => ScanIdCheckout()
+        "/checkOut": (context) => ScanIdCheckout(),
+        "/create_password": (context) => CreateViewPassword(),
+        "/enter_password": (context) => EnterViewPassword(),
       },
     );
   }

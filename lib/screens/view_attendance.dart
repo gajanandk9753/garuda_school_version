@@ -25,7 +25,6 @@ class _ViewAttendanceState extends State<ViewAttendance> {
   DateTime? selectedDate;
   late Query _filteredQuery;
 
-
   void _toggleFilter(){
     setState(() {
       _showFilter = !_showFilter;
@@ -86,7 +85,6 @@ class _ViewAttendanceState extends State<ViewAttendance> {
     });
 
     try {
-      // Android 11+ needs MANAGE_EXTERNAL_STORAGE
       if (Platform.isAndroid) {
         if (await Permission.manageExternalStorage.isDenied ||
             await Permission.manageExternalStorage.isPermanentlyDenied) {
@@ -98,35 +96,95 @@ class _ViewAttendanceState extends State<ViewAttendance> {
             _isSaving = false;
           });
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text("Storage permission denied"),
-              backgroundColor: Colors.red,
-            ),
+            SnackBar(content: Text("Storage permission denied"), backgroundColor: Colors.red),
           );
           return;
         }
       }
 
-      QuerySnapshot snapshot = await FirebaseFirestore.instance.collection("checkedStudents").get();
+      QuerySnapshot snapshot = await FirebaseFirestore.instance
+          .collection("checkedStudents")
+          .orderBy("timestamp")
+          .get();
 
-      List<List<dynamic>> rows = [
-        ["Date/Time", "Student Name","ID","Entry Type", "Marked by"]
-      ];
+      Map<String, Map<String, dynamic>> groupedData = {};
 
       for (var doc in snapshot.docs) {
         Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
-        rows.add([
-          data["timestamp"],
-          data["name"],
-          data["id"],
-          data["entryType"],
-          data["markedBy"],
-        ]);
+        Timestamp ts = data["timestamp"];
+        DateTime dateTime = ts.toDate();
+        String date = DateFormat("dd/MM/yyyy").format(dateTime);
+        String key = "$date-${data['id']}";
+
+        if (!groupedData.containsKey(key)) {
+          groupedData[key] = {
+            "date": date,
+            "name": data["name"],
+            "id": data["id"],
+            "inTime": null,
+            "outTime": null,
+            "inDateTime": null
+          };
+        }
+
+        if (data["entryType"] == "In") {
+          groupedData[key]!["inTime"] = DateFormat("HH:mm").format(dateTime);
+          groupedData[key]!["inDateTime"] = dateTime;
+        } else if (data["entryType"] == "Out") {
+          groupedData[key]!["outTime"] = DateFormat("HH:mm").format(dateTime);
+        }
       }
+
+      List<List<dynamic>> rows = [
+        ["Date", "Name", "Employee Code", "In Time (HH:MM)", "Out Time (HH:MM)", "Total Hours (HH)", "Total Minutes (MM)"]
+      ];
+
+      groupedData.forEach((_, value) {
+        String inTime = value["inTime"] ?? "";
+        String outTime = value["outTime"] ?? "";
+        DateTime? inDateTime = value["inDateTime"];
+
+        int totalHours = 0;
+        int totalMinutes = 0;
+
+        if (inTime.isNotEmpty) {
+          DateTime outDateTime;
+
+          if (outTime.isEmpty) {
+            // If no checkout, use current time
+            outDateTime = DateTime.now();
+            outTime = DateFormat("HH:mm").format(outDateTime);
+          } else {
+            // Parse the stored out time along with the date
+            outDateTime = DateFormat("HH:mm").parse(outTime);
+            // Adjust date to same as inDateTime
+            outDateTime = DateTime(
+              inDateTime!.year,
+              inDateTime.month,
+              inDateTime.day,
+              outDateTime.hour,
+              outDateTime.minute,
+            );
+          }
+
+          Duration diff = outDateTime.difference(inDateTime!);
+          totalHours = diff.inHours;
+          totalMinutes = diff.inMinutes % 60;
+        }
+
+        rows.add([
+          value["date"],
+          value["name"],
+          value["id"],
+          inTime,
+          outTime,
+          totalHours,
+          totalMinutes
+        ]);
+      });
 
       String csv = ListToCsvConverter().convert(rows);
 
-      // Save to Downloads folder
       Directory? dir;
       if (Platform.isAndroid) {
         dir = Directory('/storage/emulated/0/Download');
@@ -134,7 +192,7 @@ class _ViewAttendanceState extends State<ViewAttendance> {
         dir = await getApplicationDocumentsDirectory();
       }
 
-      final file = File("${dir.path}/attendance_data${DateFormat("dd-MM-yyyy").format(DateTime.timestamp())}.csv");
+      final file = File("${dir.path}/attendance_${DateFormat("dd-MM-yyyy").format(DateTime.now())}.csv");
       await file.writeAsString(csv);
 
       setState(() {
@@ -142,20 +200,14 @@ class _ViewAttendanceState extends State<ViewAttendance> {
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("attendance_data${DateFormat("dd-MM-yyyy").format(DateTime.timestamp())}.csv saved in Downloads folder."),
-          backgroundColor: Colors.green,
-        ),
+        SnackBar(content: Text("attendance_${DateFormat("dd-MM-yyyy").format(DateTime.now())} saved successfully"), backgroundColor: Colors.green),
       );
     } catch (e) {
       setState(() {
         _isSaving = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Error in saving file: $e"),
-          backgroundColor: Colors.red,
-        ),
+        SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red),
       );
     }
   }
@@ -467,139 +519,141 @@ class _ViewAttendanceState extends State<ViewAttendance> {
     );
   }
 
-  Widget _buildAttendanceTable(BuildContext context,double screenWidth, double screenHeight){
+  Widget _buildAttendanceTable(BuildContext context, double screenWidth, double screenHeight) {
     return StreamBuilder<QuerySnapshot>(
-        stream: _filteredQuery.snapshots(),
-        builder: (context, snapshot){
-          if(snapshot.hasError){
-            return Text(
-              "Error in loading data.",
+      stream: _filteredQuery.snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Text(
+            "Error in loading data.",
+            style: GoogleFonts.robotoCondensed(
+              color: Colors.red,
+              fontSize: 20,
+            ),
+          );
+        }
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: Colors.white),
+          );
+        }
+
+        final students = snapshot.data!.docs;
+        if (students.isEmpty) {
+          return Center(
+            child: Text(
+              "No entries found",
               style: GoogleFonts.robotoCondensed(
                 color: Colors.red,
-                fontSize: 20
-              ),
-            );
-          }
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: Colors.white,));
-          }
-
-          final students = snapshot.data!.docs;
-          if(students.isEmpty){
-            return Center(
-                child: Text(
-                    "No entries found",
-                  style: GoogleFonts.robotoCondensed(
-                    color: Colors.red,
-                    fontSize: 24
-                  ),
-                ));
-          }
-
-          return Container(
-            width: screenWidth*0.95,
-            padding: EdgeInsets.only(bottom: 10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10)
-            ),
-            child: SingleChildScrollView(
-              scrollDirection:  Axis.horizontal,
-              child: DataTable(
-                columnSpacing: 24,
-                  columns:[
-                    DataColumn(
-                      label: Text(
-                        "Date/Time",
-                        style: GoogleFonts.robotoCondensed(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold
-                        ),
-                      ),
-
-                    ),
-                    DataColumn(
-                        label: Text(
-                          "Student Name",
-                          style: GoogleFonts.robotoCondensed(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold
-                          ),
-                        )
-                    ),
-                    DataColumn(
-                        label: Text(
-                          "Entry Type",
-                          style: GoogleFonts.robotoCondensed(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold
-                          ),
-                        )
-                    ),
-                    DataColumn(
-                        label: Text(
-                          "Marked by",
-                          style: GoogleFonts.robotoCondensed(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold
-                          ),
-                        )
-                    ),
-                  ],
-                  rows:students.map((doc) {
-                    final data = doc.data() as Map<String, dynamic>;
-                    final rawTimestamp = data["timestamp"];
-                    String timestamp;
-
-                    if (rawTimestamp is Timestamp) {
-                      timestamp = DateFormat('dd MMM yyyy, hh:mm a').format(rawTimestamp.toDate());
-                    } else if (rawTimestamp is String) {
-                      timestamp = rawTimestamp;
-                    } else {
-                      timestamp = "N/A";
-                    }
-
-                    final name = data['name'] ?? 'N/A';
-                    final entryType = data['entryType'] ?? 'N/A';
-                    final markedBy = data['markedBy'] ?? "N/A";
-
-                    return DataRow(
-                      cells: [
-                        DataCell(
-                            Text(
-                                timestamp,
-                              style: GoogleFonts.raleway(
-                                fontSize: 17
-                              ),
-                            )),
-                        DataCell(
-                          Text(
-                            name,
-                            style: GoogleFonts.raleway(
-                            fontSize: 17
-                        ),
-                          ),
-                        ),
-                        DataCell(
-                            Text(
-                              entryType,
-                              style: GoogleFonts.raleway(
-                            fontSize: 17
-                        ),)),
-                        DataCell(
-                            Text(
-                              markedBy,
-                              style: GoogleFonts.raleway(
-                                  fontSize: 17
-                              ),)),
-                      ],
-                    );
-                  }).toList(),
+                fontSize: 24,
               ),
             ),
           );
         }
+
+        // Group data like CSV export
+        Map<String, Map<String, dynamic>> groupedData = {};
+
+        for (var doc in students) {
+          final data = doc.data() as Map<String, dynamic>;
+          final Timestamp ts = data["timestamp"];
+          final dateTime = ts.toDate();
+          final date = DateFormat("dd/MM/yyyy").format(dateTime);
+          final key = "$date-${data['id']}";
+
+          if (!groupedData.containsKey(key)) {
+            groupedData[key] = {
+              "date": date,
+              "name": data["name"] ?? "N/A",
+              "id": data["id"] ?? "N/A",
+              "inTime": null,
+              "outTime": null,
+              "inDateTime": null,
+            };
+          }
+
+          if (data["entryType"] == "In") {
+            groupedData[key]!["inTime"] = DateFormat("HH:mm").format(dateTime);
+            groupedData[key]!["inDateTime"] = dateTime;
+          } else if (data["entryType"] == "Out") {
+            groupedData[key]!["outTime"] = DateFormat("HH:mm").format(dateTime);
+          }
+        }
+
+        List<DataRow> rows = [];
+
+        groupedData.forEach((_, value) {
+          String inTime = value["inTime"] ?? "-";
+          String outTime = value["outTime"] ?? "-";
+          DateTime? inDateTime = value["inDateTime"];
+
+          int totalHours = 0;
+          int totalMinutes = 0;
+
+          if (inTime.isNotEmpty && inDateTime != null) {
+            DateTime outDateTime;
+
+            if (outTime.isEmpty) {
+              outDateTime = DateTime.now();
+              outTime = DateFormat("HH:mm").format(outDateTime);
+            } else {
+              DateTime parsedOut = DateFormat("HH:mm").parse(outTime);
+              outDateTime = DateTime(
+                inDateTime.year,
+                inDateTime.month,
+                inDateTime.day,
+                parsedOut.hour,
+                parsedOut.minute,
+              );
+            }
+
+            Duration diff = outDateTime.difference(inDateTime);
+            totalHours = diff.inHours;
+            totalMinutes = diff.inMinutes % 60;
+          }
+
+          rows.add(
+            DataRow(
+              cells: [
+                DataCell(Text(value["date"], style: GoogleFonts.raleway(fontSize: 17))),
+                DataCell(Text(value["name"], style: GoogleFonts.raleway(fontSize: 17))),
+                DataCell(Text(value["id"], style: GoogleFonts.raleway(fontSize: 17))),
+                DataCell(Text(inTime, style: GoogleFonts.raleway(fontSize: 17))),
+                DataCell(Text(outTime, style: GoogleFonts.raleway(fontSize: 17))),
+                DataCell(Text(totalHours.toString(), style: GoogleFonts.raleway(fontSize: 17))),
+                DataCell(Text(totalMinutes.toString(), style: GoogleFonts.raleway(fontSize: 17))),
+              ],
+            ),
+          );
+        });
+
+        return Container(
+          width: screenWidth * 0.95,
+          padding: EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              columnSpacing: 24,
+              columns: [
+                DataColumn(label: Text("Date", style: GoogleFonts.robotoCondensed(fontSize: 20, fontWeight: FontWeight.bold))),
+                DataColumn(label: Text("Name", style: GoogleFonts.robotoCondensed(fontSize: 20, fontWeight: FontWeight.bold))),
+                DataColumn(label: Text("Employee Code", style: GoogleFonts.robotoCondensed(fontSize: 20, fontWeight: FontWeight.bold))),
+                DataColumn(label: Text("In Time (HH:MM)", style: GoogleFonts.robotoCondensed(fontSize: 20, fontWeight: FontWeight.bold))),
+                DataColumn(label: Text("Out Time (HH:MM)", style: GoogleFonts.robotoCondensed(fontSize: 20, fontWeight: FontWeight.bold))),
+                DataColumn(label: Text("Total Hours (HH)", style: GoogleFonts.robotoCondensed(fontSize: 20, fontWeight: FontWeight.bold))),
+                DataColumn(label: Text("Total Minutes (MM)", style: GoogleFonts.robotoCondensed(fontSize: 20, fontWeight: FontWeight.bold))),
+              ],
+              rows: rows,
+            ),
+          ),
+        );
+      },
     );
   }
-  
+
+
 }

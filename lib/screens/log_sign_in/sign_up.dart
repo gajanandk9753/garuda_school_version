@@ -140,7 +140,7 @@ class _SignUpState extends State<SignUp> {
       ));
 
      final uid = userCredential.user?.uid;
-     await FirebaseFirestore.instance.collection("Teachers").doc(uid).set({
+     await FirebaseFirestore.instance.collection("garudaScannerUsers").doc(uid).set({
        "email": email,
        "uid": uid,
        "password": password

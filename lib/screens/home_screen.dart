@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -11,8 +12,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-
   bool _isSigningOut = false;
+  bool _isNavigating = false;
 
   Future<void> _signOut() async{
     setState(() {
@@ -29,6 +30,35 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     }
   }
+
+  Future<void> _navigateToPasswordScreen() async {
+    setState(() {
+      _isNavigating = true;
+    });
+
+    try {
+      final snapshot = await FirebaseFirestore.instance.collection("viewPassword").get();
+
+      setState(() {
+        _isNavigating = false;
+      });
+
+      if (snapshot.docs.isNotEmpty) {
+        print("snapshot.docs == ${snapshot.docs}");
+        // Password exists
+        Navigator.pushNamed(context, "/enter_password");
+      } else {
+        // No password found
+        Navigator.pushNamed(context, "/create_password");
+      }
+    } catch (e) {
+      setState(() {
+        _isNavigating = false;
+      });
+      print("Error fetching password: $e");
+    }
+  }
+
 
   @override
   void didChangeDependencies() {
@@ -92,11 +122,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 SizedBox(height: screenHeight*0.1,),
                 GestureDetector(
-                  onTap: () {
-                    // attendance screen
-                    Navigator.pushNamed(context, "/view_attendance");
-                  },
-                  child: Container(
+                  onTap: _navigateToPasswordScreen,
+                  child: _isNavigating
+                      ? Container(
+                      width:200,
+                      height: 200,
+                      child: Container(height: 50, width: 50, child:  CircularProgressIndicator(color: Colors.white,)))
+                      : Container(
                     width:200,
                     height: 200,
                     decoration: BoxDecoration(

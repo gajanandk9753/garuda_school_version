@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:encrypt/encrypt.dart' as encrypt;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -22,12 +23,24 @@ class _ScanIdState extends State<ScanIdCheckin> {
   List<Map<String, dynamic>> scannedEntries = [];
   DateTime _lastScanTime = DateTime.now().subtract(Duration(seconds: 2));
 
+  String? _decryptData(String encryptedStr) {
+    try {
+      final key = encrypt.Key.fromUtf8('87699762688769976268876997626887'); // same key as encryption
+      final iv = encrypt.IV.fromUtf8("9407900542940790"); // same IV as encryption
+      final encrypter = encrypt.Encrypter(encrypt.AES(key));
+      return encrypter.decrypt64(encryptedStr, iv: iv);
+    } catch (e) {
+      _showError("$e in reading qr.");
+    }
+  }
+
   void _onQRCodeScanned(String rawData) {
     final now = DateTime.now();
     if (now.difference(_lastScanTime) < Duration(seconds: 2)) return;
 
     try {
-      final decoded = json.decode(rawData);
+      String? decryptedData = _decryptData(rawData);
+      final decoded = json.decode(decryptedData!);
       if (decoded is Map<String, dynamic>) {
         final entry = {
           'timestamp': now,
@@ -115,8 +128,27 @@ class _ScanIdState extends State<ScanIdCheckin> {
         final dob = entry['dob'];
         Timestamp timestamp = Timestamp.fromDate(DateTime.now());
 
-        final fcmToken = await getFcmTokenFromFirestore(name,dob);
+        // Before check-in, ensure they are not already checked in today
+        final startOfDay = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+        final endOfDay = startOfDay.add(Duration(days: 1));
 
+        final alreadyCheckedIn = await FirebaseFirestore.instance
+            .collection("checkedStudents")
+            .where("name", isEqualTo: name)
+            .where("dob", isEqualTo: dob)
+            .where("entryType", isEqualTo: "In")
+            .where("timestamp", isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay))
+            .where("timestamp", isLessThan: Timestamp.fromDate(endOfDay))
+            .get();
+
+        if (alreadyCheckedIn.docs.isNotEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text("$name is already checked in today. Skipping."), backgroundColor: Colors.green),
+          );
+          continue;
+        }
+
+        final fcmToken = await getFcmTokenFromFirestore(name, dob);
         if (fcmToken != null) {
           await sendNotification(fcmToken, name, 'In');
         }
@@ -146,7 +178,7 @@ class _ScanIdState extends State<ScanIdCheckin> {
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Error during check-in"), backgroundColor: Colors.red),
+        SnackBar(content: Text("Error during check-in: $e"), backgroundColor: Colors.red),
       );
     }
   }
@@ -241,6 +273,13 @@ class _ScanIdState extends State<ScanIdCheckin> {
   }
 
   Widget _buildScannedTable(double screenWidth) {
+    final uniqueEntries = <String, Map<String, dynamic>>{};
+    for (var entry in scannedEntries) {
+      final key = "${entry['name']}_${entry['dob']}"; // unique key
+      uniqueEntries[key] = entry; // overwrites duplicates
+    }
+    final displayedEntries = uniqueEntries.values.toList();
+
     return Container(
       width: screenWidth * 0.99,
       margin: const EdgeInsets.symmetric(horizontal: 20),
@@ -252,7 +291,10 @@ class _ScanIdState extends State<ScanIdCheckin> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("Scanned Entries", style: GoogleFonts.raleway(fontSize: 22, fontWeight: FontWeight.bold)),
+          Text(
+            "Scanned Entries",
+            style: GoogleFonts.raleway(fontSize: 22, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 16),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -263,18 +305,56 @@ class _ScanIdState extends State<ScanIdCheckin> {
                 DataColumn(label: Text("ID")),
                 DataColumn(label: Text("DOB")),
               ],
-              rows: scannedEntries.map((entry) {
-                return DataRow(cells: [
-                  DataCell(Text(DateFormat('yyyy-MM-dd HH:mm:ss').format(entry['timestamp']))),
-                  DataCell(Text(entry['name'] ?? 'N/A')),
-                  DataCell(Text(entry['id'] ?? 'N/A')),
-                  DataCell(Text(entry['dob'] ?? 'N/A')),
-                ]);
+              rows: displayedEntries.map((entry) {
+                return DataRow(
+                  cells: [
+                    DataCell(Text(
+                        DateFormat('yyyy-MM-dd HH:mm:ss').format(entry['timestamp']))
+                    ),
+                    DataCell(Text(entry['name'] ?? 'N/A')),
+                    DataCell(Text(entry['id'] ?? 'N/A')),
+                    DataCell(Text(entry['dob'] ?? 'N/A')),
+                  ],
+                  onLongPress: () {
+                    _showDeleteDialog(entry);
+                  },
+                );
               }).toList(),
             ),
           )
         ],
       ),
+    );
+  }
+
+  void _showDeleteDialog(Map<String, dynamic> entry) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: Text("Delete Entry"),
+          content: Text(
+              "Are you sure you want to delete ${entry['name']} (${entry['dob']}) from the scanned list?"),
+          actions: [
+            TextButton(
+              child: Text("Cancel"),
+              onPressed: () {
+                Navigator.of(context).pop();
+              },
+            ),
+            TextButton(
+              child: Text("Delete", style: TextStyle(color: Colors.red)),
+              onPressed: () {
+                setState(() {
+                  scannedEntries.removeWhere((e) =>
+                  e['name'] == entry['name'] && e['dob'] == entry['dob']);
+                });
+                Navigator.of(context).pop();
+              },
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -299,22 +379,4 @@ class _ScanIdState extends State<ScanIdCheckin> {
     );
   }
 
-  Widget _buildVisitorButton(double screenWidth) {
-    return Container(
-      width: screenWidth * 0.6,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: TextButton(
-        onPressed: () {
-          Navigator.pushNamed(context, "/add_visitor");
-        },
-        child: Text(
-          "Add visitor",
-          style: GoogleFonts.robotoCondensed(fontSize: 24, color: Colors.black),
-        ),
-      ),
-    );
-  }
 }

@@ -2,8 +2,8 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:school_guardian/screens/home_screen.dart';
-import 'package:school_guardian/screens/login_screen.dart';
-import 'package:school_guardian/screens/splash_screen.dart';
+import 'package:school_guardian/screens/log_sign_in/login_screen.dart';
+import 'package:school_guardian/screens/others/splash_screen.dart';
 
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
