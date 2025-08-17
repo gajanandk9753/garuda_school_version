@@ -189,7 +189,12 @@ class _ScanIdState extends State<ScanIdCheckin> {
 
     return SafeArea(
       child: Scaffold(
-        body: CustomBgContainer(
+        body: Container(
+          width: double.infinity,
+          height: double.infinity,
+          decoration: BoxDecoration(
+              color: Colors.green
+          ),
           child: Column(
             children: [
               // Fixed App Bar
@@ -221,12 +226,12 @@ class _ScanIdState extends State<ScanIdCheckin> {
     );
   }
 
-  Widget _buildAppBar(double screenWidth) {
+  Widget _buildAppBar(double screenWidth,) {
     return Container(
       width: screenWidth,
       height: 80,
-      decoration: const BoxDecoration(
-        color: Color(0xFF0C3C60),
+      decoration: BoxDecoration(
+        color: Color(0xFFADD5FD),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(10),
           bottomRight: Radius.circular(10),
@@ -235,12 +240,12 @@ class _ScanIdState extends State<ScanIdCheckin> {
       child: Row(
         children: [
           Padding(
-            padding: const EdgeInsets.all(10.0),
+            padding: EdgeInsets.all(10.0),
             child: Container(
               width: 60,
               height: 60,
               decoration: BoxDecoration(
-                image: const DecorationImage(
+                image: DecorationImage(
                   image: AssetImage("lib/assets/Garuda_logo.png"),
                   fit: BoxFit.contain,
                 ),
@@ -371,7 +376,7 @@ class _ScanIdState extends State<ScanIdCheckin> {
             onPressed: _isCheckingIn ? null : _checkInAll,
             child: _isCheckingIn
                 ? CircularProgressIndicator(color: Colors.green)
-                : Text("Check In All", style: GoogleFonts.radley(fontSize: 24, color: Colors.green)),
+                : Text("Check In All", style: GoogleFonts.poppins(fontSize: 24, color: Colors.green,fontWeight: FontWeight.bold)),
             style: TextButton.styleFrom(elevation: 5, foregroundColor: Colors.blue),
           ),
         ),

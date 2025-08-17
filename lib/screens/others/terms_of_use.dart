@@ -8,7 +8,7 @@ class TermsOfUse extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text("Terms of Use"),
-        backgroundColor: const Color(0xFF0C3C60),
+        backgroundColor: const Color(0xFFACD4FB),
         foregroundColor: Colors.white,
       ),
       body: SafeArea(

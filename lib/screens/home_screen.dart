@@ -2,7 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import 'package:school_guardian/custom/custom_container.dart';
+import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
 class HomeScreen extends StatefulWidget {
   HomeScreen({super.key});
@@ -14,6 +16,15 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   bool _isSigningOut = false;
   bool _isNavigating = false;
+  final PageController _controller = PageController();
+  final TextEditingController _firstNameController = TextEditingController();
+  final TextEditingController _lastNameController = TextEditingController();
+  final TextEditingController _phoneNumberController = TextEditingController();
+  final TextEditingController _reasonController = TextEditingController();
+  final TextEditingController _meetWhomController = TextEditingController();
+  final TextEditingController _purposeController = TextEditingController();
+  bool _isLoading = false;
+
 
   Future<void> _signOut() async{
     setState(() {
@@ -59,6 +70,88 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  void _showAlertDialog(String message) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          "Error",
+          style: GoogleFonts.robotoCondensed(
+              color: Colors.red
+          ),
+        ),
+        content: Text(
+          message,
+          style: GoogleFonts.robotoCondensed(),
+        ),
+        actions: [
+          TextButton(
+            child: Text(
+              "Ok",
+              style: GoogleFonts.robotoCondensed(
+                  color: Colors.black
+              ),
+            ),
+            onPressed: () => Navigator.pop(context),
+          )
+        ],
+      ),
+    );
+  }
+
+  Future<void> _saveVisitor() async{
+    String visitorFirstName = _firstNameController.text.trim().toString();
+    String visitorLastName = _lastNameController.text.trim().toString();
+    String visitorPhoneNumber = _phoneNumberController.text.trim().toString();
+    String visitorReason = _reasonController.text.trim().toString();
+    String visitorMeetWhom = _meetWhomController.text.trim().toString();
+    String visitorPurpose = _purposeController.text.trim().toString();
+
+    final now = DateTime.now();
+    final timestamp = "${DateFormat.Hms().format(now)} ${DateFormat('dd-MM-yyyy').format(now)}";
+    final markedBy = FirebaseAuth.instance.currentUser!.email.toString();
+    if(visitorFirstName.isEmpty || visitorPurpose.isEmpty || visitorMeetWhom.isEmpty || visitorReason.isEmpty|| visitorPhoneNumber.isEmpty || visitorLastName.isEmpty){
+      _showAlertDialog("Please add the requires fields");
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try{
+      await FirebaseFirestore.instance.collection("Visitors").add({
+        "visitorFirstName": visitorFirstName,
+        "visitorLastName": visitorLastName,
+        "visitorPhoneNumber": visitorPhoneNumber,
+        "visitorReason": visitorReason,
+        "visitorMeetWhom" : visitorMeetWhom,
+        "visitorPurpose" : visitorPurpose,
+        "timestamp": timestamp,
+        "markedBy": markedBy,
+      });
+
+      setState(() {
+        _isLoading = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Visitor added successfully",style: GoogleFonts.robotoCondensed(),),
+            backgroundColor: Colors.green,
+          )
+      );
+    }catch(e){
+      setState(() {
+        _isLoading = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Error in adding visitor.Please try after some time",style: GoogleFonts.robotoCondensed(),),
+            backgroundColor: Colors.red,
+          )
+      );
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -83,84 +176,26 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: _buildAppBar(screenWidth, screenHeight,context)
                 ),
                 SizedBox(height: screenHeight*0.05,),
-                GestureDetector(
-                  onTap: () {
-                    Navigator.pushNamed(context, "/check");
-                  },
-                  child: Container(
-                    width:200,
-                    height: 200,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      image: DecorationImage(
-                        image: AssetImage("lib/assets/id_card.png"),
-                        fit: BoxFit.contain
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.white,
-                          blurRadius: 7,
-                          spreadRadius: 3,
-                          offset: Offset(0, 1)
-                        )
-                      ]
-                    ),
+                SizedBox(
+                  height: screenHeight*0.7,
+                  child: PageView(
+                    controller: _controller,
+                    children: [
+                      _scanIDWidget(screenWidth, screenHeight),
+                      _buildVisitorBar(screenWidth, screenHeight)
+                    ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.all(20.0),
-                  child: Text(
-                    "Scan ID Card",
-                    style: GoogleFonts.robotoCondensed(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 24,
-                      color: Colors.white
-                    ),
-                    textAlign: TextAlign.center,
+                SizedBox(height: 16,),
+                SmoothPageIndicator(
+                    controller: _controller, 
+                    count: 2,
+                  effect: WormEffect(
+                    dotHeight: 8,
+                    dotWidth: 8,
+                    activeDotColor: Colors.blue
                   ),
-                ),
-                SizedBox(height: screenHeight*0.1,),
-                GestureDetector(
-                  onTap: _navigateToPasswordScreen,
-                  child: _isNavigating
-                      ? Container(
-                      width:200,
-                      height: 200,
-                      child: Container(height: 50, width: 50, child:  CircularProgressIndicator(color: Colors.white,)))
-                      : Container(
-                    width:200,
-                    height: 200,
-                    decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        image: DecorationImage(
-                            image: AssetImage("lib/assets/attendance.png"),
-                            fit: BoxFit.contain
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                              color: Colors.white,
-                              blurRadius: 7,
-                              spreadRadius: 3,
-                              offset: Offset(0, 3)
-                          )
-                        ]
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(20.0),
-                  child: Text(
-                    "View Past Attendance",
-                    style: GoogleFonts.robotoCondensed(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 24,
-                        color: Colors.white
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
+                )
               ],
             ),
           ),
@@ -175,7 +210,7 @@ class _HomeScreenState extends State<HomeScreen> {
       width: screenWidth,
       height: 80, // You can increase height as needed
       decoration: BoxDecoration(
-        color: Color(0xFF0C3C60),
+        color: Color(0xFFADD5FD),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(10),
           bottomRight: Radius.circular(10),
@@ -187,11 +222,11 @@ class _HomeScreenState extends State<HomeScreen> {
           Padding(
             padding:EdgeInsets.all(10.0),
             child: Container(
-              width: 60,
+              width: 130,
               height: 60,
               decoration: BoxDecoration(
                 image: DecorationImage(
-                  image: AssetImage("lib/assets/Garuda_logo.png"),
+                  image: AssetImage("lib/assets/Garuda_basic_logo.png"),
                   fit: BoxFit.contain,
                 ),
                 borderRadius: BorderRadius.circular(10),
@@ -202,17 +237,247 @@ class _HomeScreenState extends State<HomeScreen> {
             builder: (context) => IconButton(
                 onPressed: (){
                   // Open menu tray
-                  Scaffold.of(context).openEndDrawer();
+                  // Scaffold.of(context).openEndDrawer();
+                  _navigateToPasswordScreen();
                 },
                 icon: Icon(
-                  Icons.menu,
-                  color: Colors.white,
-                  size: 38,
+                  Icons.sunny,
+                  color: Colors.grey,
+                  size: 50,
                 )
             ),
           )
         ],
       ),
+    );
+  }
+
+  Widget _scanIDWidget(double screenWidth, double screenHeight){
+    return Container(
+      margin: EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Color(0xFFEDF5FD),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.grey,width: 2)
+      ),
+      child: Column(
+        children: [
+          Text(
+            "SCAN ID CARD",
+            style: GoogleFonts.poppins(
+              fontSize: 30,
+              color: Color(0xFFA5C9E9),
+              fontWeight: FontWeight.bold
+            ),
+          ),
+          Container(
+            width: screenWidth*0.7,
+            height: screenHeight*0.37,
+            decoration: BoxDecoration(
+              image: DecorationImage(
+                image: AssetImage("lib/assets/Phone_vector.png"),
+                fit: BoxFit.contain
+              )
+            ),
+          ),
+          Container(
+            width: screenWidth*0.7,
+            margin: EdgeInsets.only(top: 10,bottom: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: Colors.blue
+              )
+            ),
+            child: TextButton(
+                onPressed: (){
+                  //Navigate to check in scanner screen
+                  Navigator.pushNamed(context, "/checkIn");
+                },
+                child: Text(
+                  "Check-In",
+                  style: GoogleFonts.poppins(
+                    color: Colors.blue,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 28
+                  ),
+                )
+            ),
+          ),
+          Container(
+            width: screenWidth*0.7,
+            margin: EdgeInsets.only(top: 10,bottom: 10),
+            decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                    color: Colors.blue
+                )
+            ),
+            child: TextButton(
+                onPressed: (){
+                  //Navigate to check out scanner screen
+                  Navigator.pushNamed(context, "/checkOut");
+                },
+                child: Text(
+                  "Check-Out",
+                  style: GoogleFonts.poppins(
+                      color: Colors.blue,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 28
+                  ),
+                )
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVisitorBar(double screenWidth, double screenHeight){
+    return Container(
+      margin: EdgeInsets.all(20),
+      decoration: BoxDecoration(
+          color: Color(0xFFEDF5FD),
+          borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.grey,width: 2)
+      ),
+      child: Column(
+        children: [
+          Text(
+            "VISITOR ENTRY",
+            style: GoogleFonts.poppins(
+                fontSize: 30,
+                color: Color(0xFFA5C9E9),
+              fontWeight: FontWeight.bold
+            ),
+          ),
+          Container(
+            width: screenWidth*0.5,
+            height: screenHeight*0.2,
+            decoration: BoxDecoration(
+                image: DecorationImage(
+                    image: AssetImage("lib/assets/visitor_vector.png"),
+                    fit: BoxFit.contain
+                )
+            ),
+          ),
+          _buildVisitorInfoBar(screenWidth, screenHeight)
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVisitorInfoBar(double screenWidth, double screenHeight) {
+    return Container(
+      margin: EdgeInsets.all(8),
+      padding: EdgeInsets.all(7),
+      decoration: BoxDecoration(
+        color: Color(0xFFEDF5FD),
+        border: Border.all(color: Colors.blue, width: 1.5),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _buildTextField("First Name", "First Name"),
+              ),
+              SizedBox(width: 6),
+              Expanded(
+                child: _buildTextField("Last Name", "Last Name"),
+              ),
+            ],
+          ),
+          SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: _buildTextField("Phone Number", "+91-XXXXX-XXXXX"),
+              ),
+              SizedBox(width: 6),
+              Expanded(
+                child: _buildTextField("Reason of Visit", "Personal / Official"),
+              ),
+            ],
+          ),
+          SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: _buildTextField("To Meet Whom?", "Mr. / Mrs. XYZ"),
+              ),
+              SizedBox(width: 6),
+              Expanded(
+                child: _buildTextField("Purpose of Visit", "Purpose"),
+              ),
+            ],
+          ),
+          SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: Colors.blue,
+                side: const BorderSide(color: Colors.blue, width: 1.5),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              onPressed: () {
+                // Handle log entry action
+              },
+              child: Text(
+                "LOG ENTRY",
+                style: GoogleFonts.poppins(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 2,
+                  color: Colors.blue,
+                ),
+              ),
+            ),
+          )
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTextField(String label, String hint) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.poppins(
+            fontWeight: FontWeight.bold,
+            fontSize: 13,
+          ),
+        ),
+        const SizedBox(height: 4),
+        TextField(
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: GoogleFonts.poppins(
+              fontSize: 13,
+              color: Colors.black54,
+            ),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: Colors.blue),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: Colors.blue, width: 2),
+            ),
+          ),
+          cursorColor: Colors.blue,
+        ),
+      ],
     );
   }
   

@@ -48,7 +48,6 @@ class _ViewAttendanceState extends State<ViewAttendance> {
           .where('timestamp', isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay))
           .where('timestamp', isLessThan: Timestamp.fromDate(endOfDay));
     }
-
     setState(() {
       _filteredQuery = query;
       _toggleFilter();
@@ -250,14 +249,14 @@ class _ViewAttendanceState extends State<ViewAttendance> {
                               children: [
                                 Icon(
                                   Icons.tune,
-                                  color: Colors.white,
+                                  color: Colors.blue,
                                   size: 38,
                                 ),
                                 SizedBox(width: 10,),
                                 Text(
                                   "Filters",
                                   style: GoogleFonts.robotoCondensed(
-                                      color: Colors.white,
+                                      color: Colors.blue,
                                       fontSize: 27
                                   ),
                                 ),
@@ -274,7 +273,7 @@ class _ViewAttendanceState extends State<ViewAttendance> {
                                 //Download data in .csv
                                 _downloadData();
                               },
-                              icon: Icon(Icons.download,color: Colors.white,size: 28,)
+                              icon: Icon(Icons.download,color: Colors.blue,size: 28,)
                           ),
                         )
                       ],
@@ -295,25 +294,24 @@ class _ViewAttendanceState extends State<ViewAttendance> {
   Widget _buildAppBar(double screenWidth, double screenHeight) {
     return Container(
       width: screenWidth,
-      height: 80, // You can increase height as needed
+      height: 80,
       decoration: BoxDecoration(
-        color: Color(0xFF0C3C60),
+        color: Color(0xFFADD5FD),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(10),
           bottomRight: Radius.circular(10),
         ),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Padding(
-            padding:EdgeInsets.all(10.0),
+            padding: EdgeInsets.all(10.0),
             child: Container(
-              width: 60,
+              width: 130,
               height: 60,
               decoration: BoxDecoration(
                 image: DecorationImage(
-                  image: AssetImage("lib/assets/Garuda_logo.png"),
+                  image: AssetImage("lib/assets/Garuda_basic_logo.png"),
                   fit: BoxFit.contain,
                 ),
                 borderRadius: BorderRadius.circular(10),
@@ -331,16 +329,16 @@ class _ViewAttendanceState extends State<ViewAttendance> {
       height: 50,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white)
+        border: Border.all(color: Colors.blue)
       ),
       child: Padding(
         padding: EdgeInsets.only(left: 20.0),
         child: TextField(
           controller: _searchController,
           decoration: InputDecoration(
-            hintText: "Search Student Entry",
+            hintText: "Search Employee Entry",
             hintStyle: GoogleFonts.robotoCondensed(
-              color: Colors.white,
+              color: Colors.blue,
               fontSize: 22
             ),
             border: InputBorder.none,
@@ -350,15 +348,15 @@ class _ViewAttendanceState extends State<ViewAttendance> {
                 },
                 icon: Icon(
                   Icons.search,
-                  color: Colors.white,
+                  color: Colors.blue,
                   size: 30,
                 ),
               color: Colors.white,
             )
           ),
           cursorColor: Colors.white,
-          style: GoogleFonts.robotoCondensed(
-            color: Colors.white
+          style: GoogleFonts.poppins(
+            color: Colors.blue
           ),
           onChanged: (value){
             _searchStudent();
@@ -378,7 +376,7 @@ class _ViewAttendanceState extends State<ViewAttendance> {
         width: screenWidth * 0.8,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Color(0xFF5481AA),
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
@@ -483,8 +481,8 @@ class _ViewAttendanceState extends State<ViewAttendance> {
                       ),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blue,
-                      foregroundColor: Colors.white,
+                      backgroundColor: Colors.white,
+                      foregroundColor: Colors.blue,
                     ),
                   ),
                 ),
@@ -534,7 +532,7 @@ class _ViewAttendanceState extends State<ViewAttendance> {
         }
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(
-            child: CircularProgressIndicator(color: Colors.white),
+            child: CircularProgressIndicator(color: Colors.blue),
           );
         }
 
@@ -551,7 +549,6 @@ class _ViewAttendanceState extends State<ViewAttendance> {
           );
         }
 
-        // Group data like CSV export
         Map<String, Map<String, dynamic>> groupedData = {};
 
         for (var doc in students) {
@@ -583,39 +580,42 @@ class _ViewAttendanceState extends State<ViewAttendance> {
         List<DataRow> rows = [];
 
         groupedData.forEach((_, value) {
-          String inTime = value["inTime"] ?? "-";
-          String outTime = value["outTime"] ?? "-";
+          String inTime = value["inTime"] ?? "Not Checked In";
+          String outTime = value["outTime"] ?? "Not Checked Out";
           DateTime? inDateTime = value["inDateTime"];
 
           int totalHours = 0;
           int totalMinutes = 0;
 
-          if (inTime.isNotEmpty && inDateTime != null) {
-            DateTime outDateTime;
-
-            if (outTime.isEmpty) {
-              outDateTime = DateTime.now();
-              outTime = DateFormat("HH:mm").format(outDateTime);
-            } else {
+          if (inTime != "Not Checked In" && outTime != "Not Checked Out" && inDateTime != null) {
+            try {
               DateTime parsedOut = DateFormat("HH:mm").parse(outTime);
-              outDateTime = DateTime(
+              DateTime outDateTime = DateTime(
                 inDateTime.year,
                 inDateTime.month,
                 inDateTime.day,
                 parsedOut.hour,
                 parsedOut.minute,
               );
-            }
 
-            Duration diff = outDateTime.difference(inDateTime);
-            totalHours = diff.inHours;
-            totalMinutes = diff.inMinutes % 60;
+              Duration diff = outDateTime.difference(inDateTime);
+              totalHours = diff.inHours;
+              totalMinutes = diff.inMinutes % 60;
+            } catch (e) {
+              totalHours = 0;
+              totalMinutes = 0;
+            }
           }
 
           rows.add(
             DataRow(
               cells: [
-                DataCell(Text(value["date"], style: GoogleFonts.raleway(fontSize: 17))),
+                DataCell(
+                    Text(
+                        value["date"],
+                        style: GoogleFonts.raleway(fontSize: 17)
+                    )
+                ),
                 DataCell(Text(value["name"], style: GoogleFonts.raleway(fontSize: 17))),
                 DataCell(Text(value["id"], style: GoogleFonts.raleway(fontSize: 17))),
                 DataCell(Text(inTime, style: GoogleFonts.raleway(fontSize: 17))),
@@ -629,9 +629,9 @@ class _ViewAttendanceState extends State<ViewAttendance> {
 
         return Container(
           width: screenWidth * 0.95,
-          padding: EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.only(bottom: 10),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: Color(0xFFADD5FD),
             borderRadius: BorderRadius.circular(10),
           ),
           child: SingleChildScrollView(
@@ -654,6 +654,5 @@ class _ViewAttendanceState extends State<ViewAttendance> {
       },
     );
   }
-
 
 }

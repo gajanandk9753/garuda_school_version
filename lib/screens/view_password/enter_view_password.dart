@@ -76,7 +76,8 @@ class _EnterViewPasswordState extends State<EnterViewPassword> {
         setState(() {
           _isChecking = false;
         });
-        Navigator.pushReplacementNamed(context, "/view_attendance");
+        // Navigator.pushReplacementNamed(context, "/view_attendance"); // Categories will be opened from here
+        Navigator.pushReplacementNamed(context, "/categories");
       } else {
         setState(() {
           _isChecking = false;
@@ -141,7 +142,7 @@ class _EnterViewPasswordState extends State<EnterViewPassword> {
       width: screenWidth,
       height: 80,
       decoration: BoxDecoration(
-        color: Color(0xFF0C3C60),
+        color: Color(0xFFADD5FD),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(10),
           bottomRight: Radius.circular(10),
@@ -152,11 +153,11 @@ class _EnterViewPasswordState extends State<EnterViewPassword> {
           Padding(
             padding: EdgeInsets.all(10.0),
             child: Container(
-              width: 60,
+              width: 130,
               height: 60,
               decoration: BoxDecoration(
                 image: DecorationImage(
-                  image: AssetImage("lib/assets/Garuda_logo.png"),
+                  image: AssetImage("lib/assets/Garuda_basic_logo.png"),
                   fit: BoxFit.contain,
                 ),
                 borderRadius: BorderRadius.circular(10),
@@ -177,6 +178,7 @@ class _EnterViewPasswordState extends State<EnterViewPassword> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.blue)
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -184,9 +186,9 @@ class _EnterViewPasswordState extends State<EnterViewPassword> {
           children: [
             SizedBox(height: 20),
             Text(
-              "Enter your password to view attendance data",
-              style: GoogleFonts.robotoCondensed(
-                fontSize: 18,
+              "Enter your password to view categories",
+              style: GoogleFonts.poppins(
+                fontSize: 15,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -197,14 +199,14 @@ class _EnterViewPasswordState extends State<EnterViewPassword> {
               decoration: InputDecoration(
                 hintText: "Enter your Password",
                 hintStyle: GoogleFonts.robotoCondensed(),
-                prefixIcon: Icon(Icons.lock_outline),
+                prefixIcon: Icon(Icons.lock,color: Colors.blue,),
                 suffixIcon: IconButton(
                   onPressed: () {
                     setState(() {
                       _isVisible = !_isVisible;
                     });
                   },
-                  icon: _isVisible ? Icon(Icons.visibility) : Icon(Icons.visibility_off),
+                  icon: _isVisible ? Icon(Icons.visibility,color: Colors.blue,) : Icon(Icons.visibility_off,color: Colors.blue,),
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),

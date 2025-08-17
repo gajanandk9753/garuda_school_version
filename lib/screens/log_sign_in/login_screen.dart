@@ -23,8 +23,8 @@ class _LogInState extends State<LogIn> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text("Login Failed", style: GoogleFonts.robotoCondensed(color: Colors.red)),
-        content: Text(message, style: GoogleFonts.robotoCondensed()),
+        title: Text("Login Failed", style: GoogleFonts.poppins(color: Colors.red)),
+        content: Text(message, style: GoogleFonts.poppins()),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -129,7 +129,7 @@ class _LogInState extends State<LogIn> {
                                 children: [
                                   Text(
                                     "By proceeding I accept",
-                                    style: TextStyle(color: Colors.white),
+                                    style: TextStyle(color: Colors.black),
                                   ),
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
@@ -142,11 +142,11 @@ class _LogInState extends State<LogIn> {
                                           "Community Guidelines",
                                           style: GoogleFonts.robotoCondensed(
                                             fontWeight: FontWeight.bold,
-                                            color: Colors.white,
+                                            color: Colors.black,
                                           ),
                                         ),
                                       ),
-                                      Text(" & ", style: TextStyle(color: Colors.white)),
+                                      Text(" & ", style: TextStyle(color: Colors.black)),
                                       GestureDetector(
                                         onTap: () {
                                           Navigator.pushNamed(context, "/terms");
@@ -155,7 +155,7 @@ class _LogInState extends State<LogIn> {
                                           "Terms of Use",
                                           style: GoogleFonts.robotoCondensed(
                                             fontWeight: FontWeight.bold,
-                                            color: Colors.white,
+                                            color: Colors.black,
                                           ),
                                         ),
                                       ),
@@ -184,7 +184,7 @@ class _LogInState extends State<LogIn> {
       width: screenWidth,
       height: 80,
       decoration: BoxDecoration(
-        color: Color(0xFF0C3C60),
+        color: Color(0xFFADD5FD),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(10),
           bottomRight: Radius.circular(10),
@@ -220,14 +220,18 @@ class _LogInState extends State<LogIn> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: Colors.blue,
+            width: 1
+          )
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              "Email",
-              style: GoogleFonts.robotoCondensed(
+              "Email Id",
+              style: GoogleFonts.poppins(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),
@@ -240,7 +244,7 @@ class _LogInState extends State<LogIn> {
                 hintStyle: GoogleFonts.robotoCondensed(),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide(color: Colors.black),
+                  borderSide: BorderSide(color: Colors.blue),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
@@ -249,25 +253,33 @@ class _LogInState extends State<LogIn> {
               ),
               cursorColor: Colors.blue,
             ),
-            SizedBox(height: 20),
+            SizedBox(height: 8),
+            Text(
+              "Password",
+              style: GoogleFonts.poppins(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            SizedBox(height: 8),
             TextField(
               controller: _passwordController,
               obscureText: !_isVisible,
               decoration: InputDecoration(
                 hintText: "Password",
                 hintStyle: GoogleFonts.robotoCondensed(),
-                prefixIcon: Icon(Icons.lock_outline),
+                prefixIcon: Icon(Icons.lock,color: Colors.blue,),
                 suffixIcon: IconButton(
                   onPressed: () {
                     setState(() {
                       _isVisible = !_isVisible;
                     });
                   },
-                  icon: _isVisible ? Icon(Icons.visibility) : Icon(Icons.visibility_off),
+                  icon: _isVisible ? Icon(Icons.visibility,color: Colors.blue,) : Icon(Icons.visibility_off,color: Colors.blue,),
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide(color: Colors.black),
+                  borderSide: BorderSide(color: Colors.blue),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
@@ -276,27 +288,11 @@ class _LogInState extends State<LogIn> {
               ),
               cursorColor: Colors.blue,
             ),
-            SizedBox(height: 10),
+            SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Checkbox(
-                      value: _isChecked,
-                      onChanged: (val) {
-                        setState(() {
-                          _isChecked = val ?? false;
-                        });
-                      },
-                      activeColor: Colors.blue,
-                    ),
-                    Text(
-                      "Remember me",
-                      style: GoogleFonts.robotoCondensed(fontSize: 15),
-                    ),
-                  ],
-                ),
+                SizedBox(width: 110,),
                 TextButton(
                   onPressed: () {
                     _getPassword();
@@ -304,50 +300,61 @@ class _LogInState extends State<LogIn> {
                   child: _isGettingPassword
                       ? CircularProgressIndicator(color: Colors.blue,)
                       :Text(
-                    "Forgot Password",
-                    style: GoogleFonts.robotoCondensed(
-                      color: Colors.blue,
+                    "Forgot Password?",
+                    style: GoogleFonts.poppins(
+                      color: Colors.black,
                       fontSize: 15,
                     ),
                   ),
                 ),
               ],
             ),
-            SizedBox(height: 10),
+            SizedBox(height: 5),
             SizedBox(
               width: double.infinity,
               height: 50,
               child: ElevatedButton(
                 onPressed: _login,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue,
+                  backgroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
+                  side: BorderSide(
+                    color: Colors.blue,
+                    width: 3
+                  )
                 ),
-                child: _isStoring ? CircularProgressIndicator(color: Colors.white,) : Text(
+                child: _isStoring ? CircularProgressIndicator(color: Colors.blue,) : Text(
                   "Log In",
-                  style: TextStyle(
+                  style: GoogleFonts.poppins(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 1.2,
-                    color: Colors.white,
-                  ),
+                    color: Colors.blue,
+                  )
                 ),
               ),
             ),
-            SizedBox(height: 20),
+            SizedBox(height: 10),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text("Don't have account? "),
+                Text("Don't have account? ",style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12
+                ),),
                 GestureDetector(
                   onTap: () {
                     Navigator.pushReplacementNamed(context, "/signup");
                   },
                   child: Text(
                     "Create a new account",
-                    style: GoogleFonts.robotoCondensed(color: Colors.blue),
+                    style: GoogleFonts.poppins(
+                        color: Colors.blue,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12
+                    ),
                   ),
                 ),
               ],

@@ -10,15 +10,7 @@ class CustomBgContainer extends StatelessWidget {
       width: double.infinity,
       height: double.infinity,
       decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Color(0xFF135A95),
-              Color(0xFF0C3C60),
-              Color(0xFF336E9A)
-            ],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          )
+          color: Colors.white
       ),
       child: child,
     );

@@ -175,13 +175,13 @@ class _ScanIdState extends State<ScanIdCheckout> {
         _isCheckingOut = false;
       });
     } catch (e) {
-      print("Error during check-out: $e");
+      print("Error during check-out. Try after some time");
       setState(() {
         _isCheckingOut = false;
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Error during check-out: $e"), backgroundColor: Colors.red),
+        SnackBar(content: Text("Error during check-out. Try after some time"), backgroundColor: Colors.red),
       );
     }
   }
@@ -192,18 +192,18 @@ class _ScanIdState extends State<ScanIdCheckout> {
 
     return SafeArea(
       child: Scaffold(
-        body: CustomBgContainer(
+        body: Container(
+          width: double.infinity,
+          height: double.infinity,
+          decoration: BoxDecoration(
+              color: Colors.red
+          ),
           child: Column(
             children: [
-              // Fixed App Bar
               _buildAppBar(screenWidth),
               const SizedBox(height: 10),
-
-              // Fixed Scanner
               _buildScanner(),
               const SizedBox(height: 10),
-
-              // Scrollable Section
               Expanded(
                 child: SingleChildScrollView(
                   child: Column(
@@ -224,12 +224,12 @@ class _ScanIdState extends State<ScanIdCheckout> {
     );
   }
 
-  Widget _buildAppBar(double screenWidth) {
+  Widget _buildAppBar(double screenWidth,) {
     return Container(
       width: screenWidth,
       height: 80,
-      decoration: const BoxDecoration(
-        color: Color(0xFF0C3C60),
+      decoration: BoxDecoration(
+        color: Color(0xFFADD5FD),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(10),
           bottomRight: Radius.circular(10),
@@ -238,12 +238,12 @@ class _ScanIdState extends State<ScanIdCheckout> {
       child: Row(
         children: [
           Padding(
-            padding: const EdgeInsets.all(10.0),
+            padding: EdgeInsets.all(10.0),
             child: Container(
               width: 60,
               height: 60,
               decoration: BoxDecoration(
-                image: const DecorationImage(
+                image: DecorationImage(
                   image: AssetImage("lib/assets/Garuda_logo.png"),
                   fit: BoxFit.contain,
                 ),
@@ -373,8 +373,8 @@ class _ScanIdState extends State<ScanIdCheckout> {
           child: TextButton(
             onPressed: _isCheckingOut ? null : _checkOutAll,
             child: _isCheckingOut
-                ? CircularProgressIndicator(color: Colors.green)
-                : Text("Check Out All", style: GoogleFonts.radley(fontSize: 24, color: Colors.green)),
+                ? CircularProgressIndicator(color: Colors.red)
+                : Text("Check Out All", style: GoogleFonts.poppins(fontSize: 24, color: Colors.red,fontWeight: FontWeight.bold)),
             style: TextButton.styleFrom(elevation: 5, foregroundColor: Colors.blue),
           ),
         ),

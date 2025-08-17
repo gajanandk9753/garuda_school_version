@@ -41,6 +41,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Scaffold(
         resizeToAvoidBottomInset: true,
         body: CustomBgContainer(
+
           child: Column(
             children: [
               _buildAppBar(screenWidth, 80),
@@ -55,9 +56,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           children: [
                             SizedBox(height: screenHeight * 0.04),
                             _buildProfileImage(screenWidth),
-                            const SizedBox(height: 16),
+                            SizedBox(height: 16),
                             _buildUserInfoCard(screenWidth),
-                            const SizedBox(height: 20),
+                            SizedBox(height: 20),
                             _buildSettingsList(),
                           ],
                         ),
@@ -78,23 +79,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
       width: screenWidth,
       height: 80,
       decoration: BoxDecoration(
-        color: const Color(0xFF0C3C60),
-        borderRadius: const BorderRadius.only(
+        color: Color(0xFFADD5FD),
+        borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(10),
           bottomRight: Radius.circular(10),
         ),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.all(10.0),
+            padding: EdgeInsets.all(10.0),
             child: Container(
-              width: 60,
+              width: 130,
               height: 60,
               decoration: BoxDecoration(
-                image: const DecorationImage(
-                  image: AssetImage("lib/assets/Garuda_logo.png"),
+                image: DecorationImage(
+                  image: AssetImage("lib/assets/Garuda_basic_logo.png"),
                   fit: BoxFit.contain,
                 ),
                 borderRadius: BorderRadius.circular(10),
@@ -198,7 +198,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildTile(IconData icon, String title, VoidCallback onTap) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Color(0xFFADD5FD),
         borderRadius: BorderRadius.circular(10),
       ),
       child: ListTile(
@@ -220,7 +220,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return ElevatedButton(
       style: ElevatedButton.styleFrom(
         padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 10),
-        backgroundColor: const Color(0xFF0C3C60),
+        backgroundColor: Color(0xFFADD5FD),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
         ),
@@ -234,23 +234,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
         String oldEmail = currentUser?.email ?? "";
 
         try {
-          // 1. Update email in Firebase Auth
           if (newEmail.isNotEmpty && newEmail != oldEmail) {
             await currentUser!.updateEmail(newEmail);
         }
 
-        // 2. Update password (optional)
         if (newPassword.isNotEmpty && newPassword.length >= 6) {
         await currentUser!.updatePassword(newPassword);
         }
 
-        // 3. Update Firestore document
         await FirebaseFirestore.instance.collection('Teachers').doc(uid).update({
         "email" : newEmail,
           "password": newPassword
         });
 
-        // Optional: Show success dialog/snackbar
         if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Profile updated successfully!')),
@@ -278,9 +274,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       },
       child: Text(
         "Save Changes",
-        style: GoogleFonts.robotoCondensed(
+        style: GoogleFonts.poppins(
           fontSize: 18,
-          color: Colors.white,
+          color: Colors.black,
+          fontWeight: FontWeight.bold
         ),
       ),
     );

@@ -15,7 +15,8 @@ class _SignUpState extends State<SignUp> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController = TextEditingController();
-  bool _isVisible = false;
+  bool _isVisible1 = false;
+  bool _isVisible2 = false;
   bool _isLoading = false;
 
   void _showAlertDialog(String message) {
@@ -24,13 +25,13 @@ class _SignUpState extends State<SignUp> {
       builder: (context) => AlertDialog(
         title: Text(
             "Error",
-          style: GoogleFonts.robotoCondensed(
+          style: GoogleFonts.poppins(
             color: Colors.red
           ),
         ),
         content: Text(
             message,
-          style: GoogleFonts.robotoCondensed(),
+          style: GoogleFonts.poppins(),
         ),
         actions: [
           TextButton(
@@ -46,67 +47,6 @@ class _SignUpState extends State<SignUp> {
       ),
     );
   }
-
-  // Future<void> _createAccount() async {
-  //   final email = _emailController.text.trim();
-  //   final password = _passwordController.text;
-  //   final confirmPassword = _confirmPasswordController.text;
-  //
-  //   if (email.isEmpty || password.isEmpty || confirmPassword.isEmpty) {
-  //     _showAlertDialog("Please fill all the fields.");
-  //     return;
-  //   }
-  //
-  //   if (password != confirmPassword) {
-  //     _showAlertDialog("Passwords do not match.");
-  //     return;
-  //   }
-  //
-  //   setState(() {
-  //     _isLoading = true;
-  //   });
-  //
-  //   try {
-  //     // Firebase Auth: Create account
-  //     final userCredential = await FirebaseAuth.instance
-  //         .createUserWithEmailAndPassword(email: email, password: password);
-  //
-  //     final uid = userCredential.user?.uid;
-  //
-  //     // Save additional user data to Firestore
-  //     await FirebaseFirestore.instance.collection("Users").doc(uid).set({
-  //       "email": email,
-  //       "uid": uid,
-  //       "createdAt": FieldValue.serverTimestamp(),
-  //     });
-  //
-  //     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-  //       content: Text("Account created successfully"),
-  //       backgroundColor: Colors.green,
-  //     ));
-  //
-  //     _emailController.clear();
-  //     _passwordController.clear();
-  //     _confirmPasswordController.clear();
-  //
-  //     Navigator.pushReplacementNamed(context, "/home");
-  //   } on FirebaseAuthException catch (e) {
-  //     if (e.code == 'email-already-in-use') {
-  //       _showAlertDialog("This email is already in use.");
-  //     } else if (e.code == 'weak-password') {
-  //       _showAlertDialog("The password is too weak.");
-  //     } else {
-  //       _showAlertDialog("Authentication failed. Please try again.");
-  //     }
-  //   } catch (e) {
-  //     _showAlertDialog("Something went wrong. Please try again.");
-  //     print("Error: $e");
-  //   } finally {
-  //     setState(() {
-  //       _isLoading = false;
-  //     });
-  //   }
-  // }
 
   Future<void> _createAccount() async {
     final email = _emailController.text.trim();
@@ -248,12 +188,16 @@ class _SignUpState extends State<SignUp> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                  color: Colors.blue,
+                  width: 1
+              )
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text("Email", style: GoogleFonts.robotoCondensed(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text("Email Id", style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold)),
               SizedBox(height: 8),
               TextField(
                 controller: _emailController,
@@ -271,17 +215,19 @@ class _SignUpState extends State<SignUp> {
                 ),
                 cursorColor: Colors.blue,
               ),
-              SizedBox(height: 20),
+              SizedBox(height: 8),
+              Text("Create Password", style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold)),
+              SizedBox(height: 8),
               TextField(
                 controller: _passwordController,
-                obscureText: !_isVisible,
+                obscureText: !_isVisible1,
                 decoration: InputDecoration(
                   hintText: "Password",
                   hintStyle: GoogleFonts.robotoCondensed(),
-                  prefixIcon: Icon(Icons.lock_outline),
+                  prefixIcon: Icon(Icons.lock,color: Colors.blue,),
                   suffixIcon: IconButton(
-                    onPressed: () => setState(() => _isVisible = !_isVisible),
-                    icon: _isVisible ? Icon(Icons.visibility) : Icon(Icons.visibility_off),
+                    onPressed: () => setState(() => _isVisible1 = !_isVisible1),
+                    icon: _isVisible1 ? Icon(Icons.visibility,color: Colors.blue,) : Icon(Icons.visibility_off,color: Colors.blue,),
                   ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
@@ -297,14 +243,14 @@ class _SignUpState extends State<SignUp> {
               SizedBox(height: 10),
               TextField(
                 controller: _confirmPasswordController,
-                obscureText: !_isVisible,
+                obscureText: !_isVisible2,
                 decoration: InputDecoration(
                   hintText: "Confirm Password",
                   hintStyle: GoogleFonts.robotoCondensed(),
-                  prefixIcon: Icon(Icons.lock_outline),
+                  prefixIcon: Icon(Icons.lock,color: Colors.blue,),
                   suffixIcon: IconButton(
-                    onPressed: () => setState(() => _isVisible = !_isVisible),
-                    icon: _isVisible ? Icon(Icons.visibility) : Icon(Icons.visibility_off),
+                    onPressed: () => setState(() => _isVisible2 = !_isVisible2),
+                    icon: _isVisible2 ? Icon(Icons.visibility,color: Colors.blue,) : Icon(Icons.visibility_off,color: Colors.blue,),
                   ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
@@ -324,20 +270,24 @@ class _SignUpState extends State<SignUp> {
                 child: ElevatedButton(
                   onPressed: _isLoading ? null : _createAccount,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue,
+                    backgroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
+                    side: BorderSide(
+                      color: Colors.blue,
+                      width: 3
+                    )
                   ),
                   child: _isLoading
                       ? CircularProgressIndicator(color: Colors.white)
-                      : const Text(
+                      : Text(
                     "Create Account",
-                    style: TextStyle(
+                    style: GoogleFonts.poppins(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 1.2,
-                      color: Colors.white,
+                      color: Colors.blue,
                     ),
                   ),
                 ),
@@ -346,14 +296,14 @@ class _SignUpState extends State<SignUp> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text("Already have account? "),
+                  Text("Already have account? ",style: GoogleFonts.poppins(fontWeight: FontWeight.bold),),
                   GestureDetector(
                     onTap: () {
                       Navigator.pushReplacementNamed(context, "/login");
                     },
                     child: Text(
                       "Log In",
-                      style: GoogleFonts.robotoCondensed(color: Colors.blue),
+                      style: GoogleFonts.poppins(color: Colors.blue,fontWeight: FontWeight.bold),
                     ),
                   ),
                 ],

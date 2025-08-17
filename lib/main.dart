@@ -1,11 +1,11 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:school_guardian/screens/categories/categories_screen.dart';
 import 'package:school_guardian/screens/others/add_visitor.dart';
 import 'package:school_guardian/screens/others/auth_gate.dart';
 import 'package:school_guardian/screens/others/check_screen.dart';
 import 'package:school_guardian/screens/others/community_guidelines.dart';
 import 'package:school_guardian/screens/view_password/create_view_password.dart';
-import 'package:school_guardian/screens/view_password/edit_view_password.dart';
 import 'package:school_guardian/screens/view_password/enter_view_password.dart';
 import 'package:school_guardian/screens/home_screen.dart';
 import 'package:school_guardian/screens/log_sign_in/login_screen.dart';
@@ -37,7 +37,7 @@ class MyApp extends StatelessWidget {
         '/auth_gate':(context) => AuthGate(),
         '/splash' : (context) => SplashScreen(),
         "/login": (context) => LogIn(),
-        "/signup":(context) =>SignUp(),
+        "/signup":(context) => SignUp(),
         "/guidelines":(context) => CommunityGuidelines(),
         "/terms" : (context) => TermsOfUse(),
         "/home" : (context) => HomeScreen(),
@@ -45,11 +45,12 @@ class MyApp extends StatelessWidget {
         "/profile":(context) => ProfileScreen(),
         "/add_visitor": (context) => AddVisitor(),
         "/visitors" : (context) => ShowVisitors(),
-        "/check" : (context) => CheckScreen(),
+        "/check" : (context) => CheckScreen(), // hatega
         "/checkIn": (context) => ScanIdCheckin(),
         "/checkOut": (context) => ScanIdCheckout(),
         "/create_password": (context) => CreateViewPassword(),
         "/enter_password": (context) => EnterViewPassword(),
+        "/categories":(context) => CategoriesScreen(),
       },
     );
   }

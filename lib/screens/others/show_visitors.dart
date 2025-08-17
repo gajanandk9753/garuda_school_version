@@ -235,7 +235,7 @@ class _ShowVisitorsState extends State<ShowVisitors> {
       width: screenWidth,
       height: 80,
       decoration: BoxDecoration(
-        color: Color(0xFF0C3C60),
+        color: Color(0xFFADD5FD),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(10),
           bottomRight: Radius.circular(10),
@@ -246,11 +246,11 @@ class _ShowVisitorsState extends State<ShowVisitors> {
           Padding(
             padding: EdgeInsets.all(10.0),
             child: Container(
-              width: 60,
+              width: 130,
               height: 60,
               decoration: BoxDecoration(
                 image: DecorationImage(
-                  image: AssetImage("lib/assets/Garuda_logo.png"),
+                  image: AssetImage("lib/assets/Garuda_basic_logo.png"),
                   fit: BoxFit.contain,
                 ),
                 borderRadius: BorderRadius.circular(10),
@@ -268,7 +268,7 @@ class _ShowVisitorsState extends State<ShowVisitors> {
       height: 50,
       decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.white)
+          border: Border.all(color: Colors.blue)
       ),
       child: Padding(
         padding: EdgeInsets.only(left: 20.0),
@@ -277,7 +277,7 @@ class _ShowVisitorsState extends State<ShowVisitors> {
           decoration: InputDecoration(
               hintText: "Search visitor",
               hintStyle: GoogleFonts.robotoCondensed(
-                  color: Colors.white,
+                  color: Colors.blue,
                   fontSize: 22
               ),
               border: InputBorder.none,
@@ -287,15 +287,15 @@ class _ShowVisitorsState extends State<ShowVisitors> {
                 },
                 icon: Icon(
                   Icons.search,
-                  color: Colors.white,
+                  color: Colors.blue  ,
                   size: 30,
                 ),
-                color: Colors.white,
+                color: Colors.blue,
               )
           ),
-          cursorColor: Colors.white,
+          cursorColor: Colors.blue  ,
           style: GoogleFonts.robotoCondensed(
-              color: Colors.white
+              color: Colors.blue
           ),
           onChanged: (value){
             _searchVisitor();
@@ -315,7 +315,7 @@ class _ShowVisitorsState extends State<ShowVisitors> {
         width: screenWidth * 0.8,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Color(0xFFADD5FD),
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
@@ -420,8 +420,8 @@ class _ShowVisitorsState extends State<ShowVisitors> {
                       ),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blue,
-                      foregroundColor: Colors.white,
+                      backgroundColor: Colors.white,
+                      foregroundColor: Colors.blue,
                     ),
                   ),
                 ),
@@ -444,7 +444,7 @@ class _ShowVisitorsState extends State<ShowVisitors> {
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.red,
-                        foregroundColor: Colors.white,
+                        foregroundColor: Colors.blue,
                       ),
                     ),
                   ),
@@ -488,7 +488,7 @@ class _ShowVisitorsState extends State<ShowVisitors> {
           return Container(
             width: screenWidth*0.95,
             decoration: BoxDecoration(
-                color: Colors.white,
+                color: Color(0xFFADD5FD),
                 borderRadius: BorderRadius.circular(15)
             ),
             child: SingleChildScrollView(

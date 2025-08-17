@@ -103,5 +103,4 @@ class CheckScreen extends StatelessWidget {
       ],
     );
   }
-
 }

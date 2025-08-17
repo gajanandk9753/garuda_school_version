@@ -126,7 +126,7 @@ class _CreateViewPasswordState extends State<CreateViewPassword> {
               height: 60,
               decoration: BoxDecoration(
                 image: DecorationImage(
-                  image: AssetImage("lib/assets/Garuda_logo.png"),
+                  image: AssetImage("lib/assets/Garuda_basic_logo.png"),
                   fit: BoxFit.contain,
                 ),
                 borderRadius: BorderRadius.circular(10),
@@ -147,6 +147,9 @@ class _CreateViewPasswordState extends State<CreateViewPassword> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: Colors.blue
+          )
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -154,7 +157,7 @@ class _CreateViewPasswordState extends State<CreateViewPassword> {
           children: [
             SizedBox(height: 20),
             Text(
-              "Create your password to view attendance data",
+              "Create your password to view categories",
               style: GoogleFonts.robotoCondensed(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,

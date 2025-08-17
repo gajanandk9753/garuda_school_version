@@ -8,7 +8,7 @@ class CommunityGuidelines extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text("Community Guidelines"),
-        backgroundColor: Color(0xFF0C3C60),
+        backgroundColor: Color(0xFFACD4FB),
         foregroundColor: Colors.white,
       ),
       body: SafeArea(
