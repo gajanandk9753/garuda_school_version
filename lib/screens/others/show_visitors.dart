@@ -188,14 +188,14 @@ class _ShowVisitorsState extends State<ShowVisitors> {
                               children: [
                                 Icon(
                                   Icons.tune,
-                                  color: Colors.white,
+                                  color: Colors.blue,
                                   size: 38,
                                 ),
                                 SizedBox(width: 10,),
                                 Text(
                                   "Filters",
                                   style: GoogleFonts.robotoCondensed(
-                                      color: Colors.white,
+                                      color: Colors.blue,
                                       fontSize: 27
                                   ),
                                 ),
@@ -206,13 +206,13 @@ class _ShowVisitorsState extends State<ShowVisitors> {
                         Padding(
                           padding: const EdgeInsets.only(top: 20.0,right: 10),
                           child: _isSaving
-                              ? CircularProgressIndicator(color: Colors.white,)
+                              ? CircularProgressIndicator(color: Colors.blue,)
                               : IconButton(
                               onPressed: (){
                                 //Download data in .csv
                                 _downloadData();
                               },
-                              icon: Icon(Icons.download,color: Colors.white,size: 28,)
+                              icon: Icon(Icons.download,color: Colors.blue,size: 28,)
                           ),
                         )
                       ],
@@ -508,7 +508,7 @@ class _ShowVisitorsState extends State<ShowVisitors> {
                   ),
                   DataColumn(
                       label: Text(
-                        "Visitor Name",
+                        "Visitor First Name",
                         style: GoogleFonts.robotoCondensed(
                             fontSize: 20,
                             fontWeight: FontWeight.bold
@@ -517,7 +517,43 @@ class _ShowVisitorsState extends State<ShowVisitors> {
                   ),
                   DataColumn(
                       label: Text(
-                        "Purpose",
+                        "Visitor Last Name",
+                        style: GoogleFonts.robotoCondensed(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold
+                        ),
+                      )
+                  ),
+                  DataColumn(
+                      label: Text(
+                        "Phone Number",
+                        style: GoogleFonts.robotoCondensed(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold
+                        ),
+                      )
+                  ),
+                  DataColumn(
+                      label: Text(
+                        "Reason",
+                        style: GoogleFonts.robotoCondensed(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold
+                        ),
+                      )
+                  ),
+                  DataColumn(
+                      label: Text(
+                        "Meet whom",
+                        style: GoogleFonts.robotoCondensed(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold
+                        ),
+                      )
+                  ),
+                  DataColumn(
+                      label: Text(
+                        "Coming From",
                         style: GoogleFonts.robotoCondensed(
                             fontSize: 20,
                             fontWeight: FontWeight.bold
@@ -535,7 +571,7 @@ class _ShowVisitorsState extends State<ShowVisitors> {
                   ),
                   DataColumn(
                       label: Text(
-                        "Marked by",
+                        "Marked By",
                         style: GoogleFonts.robotoCondensed(
                             fontSize: 20,
                             fontWeight: FontWeight.bold
@@ -546,8 +582,12 @@ class _ShowVisitorsState extends State<ShowVisitors> {
                 rows:students.map((doc) {
                   final data = doc.data() as Map<String, dynamic>;
                   final timestamp = data['timestamp'] as Timestamp?;
-                  final name = data['visitorName'] ?? 'N/A';
-                  final purpose = data['purpose'] ?? 'N/A';
+                  final firstName = data['visitorFirstName'] ?? 'N/A';
+                  final lastName = data['visitorLastName'] ?? 'N/A';
+                  final phoneNumber = data['visitorPhoneNumber'] ?? 'N/A';
+                  final reason = data['visitorReason'] ?? 'N/A';
+                  final meetWhom = data['visitorMeetWhom'] ?? 'N/A';
+                  final comingFrom = data['visitorComingFrom'] ?? 'N/A';
                   final entryType = data['entryType'] ?? 'N/A';
                   final markedBy = data['markedBy'] ?? "N/A";
                   final formattedTime = timestamp != null
@@ -598,7 +638,7 @@ class _ShowVisitorsState extends State<ShowVisitors> {
                           )),
                       DataCell(
                         Text(
-                          name,
+                          firstName,
                           style: GoogleFonts.raleway(
                               fontSize: 17
                           ),
@@ -606,7 +646,39 @@ class _ShowVisitorsState extends State<ShowVisitors> {
                       ),
                       DataCell(
                         Text(
-                          purpose,
+                          lastName,
+                          style: GoogleFonts.raleway(
+                              fontSize: 17
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          phoneNumber,
+                          style: GoogleFonts.raleway(
+                              fontSize: 17
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          reason,
+                          style: GoogleFonts.raleway(
+                              fontSize: 17
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          meetWhom,
+                          style: GoogleFonts.raleway(
+                              fontSize: 17
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          comingFrom,
                           style: GoogleFonts.raleway(
                               fontSize: 17
                           ),

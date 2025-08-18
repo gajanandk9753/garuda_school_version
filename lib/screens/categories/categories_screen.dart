@@ -12,7 +12,6 @@ class CategoriesScreen extends StatefulWidget {
 class _CategoriesScreenState extends State<CategoriesScreen> {
 
   bool _isSigningOut = false;
-
   Future<void> _signOut() async{
     setState(() {
       _isSigningOut = true;
@@ -38,12 +37,27 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         body: Column(
           children: [
             _buildAppBar(screenWidth, screenHeight),
-            Spacer(),
-            Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: _buildCategories(screenWidth, screenHeight),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                      child: IntrinsicHeight(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            SizedBox(height: 100),
+                            _buildCategories(screenWidth, screenHeight),
+                            SizedBox(height: 150),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
-            Spacer()
           ],
         ),
       ),

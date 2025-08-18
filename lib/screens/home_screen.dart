@@ -22,9 +22,9 @@ class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _phoneNumberController = TextEditingController();
   final TextEditingController _reasonController = TextEditingController();
   final TextEditingController _meetWhomController = TextEditingController();
-  final TextEditingController _purposeController = TextEditingController();
+  final TextEditingController _comingFromController = TextEditingController();
   bool _isLoading = false;
-
+  String selectedEntryType = 'In';
 
   Future<void> _signOut() async{
     setState(() {
@@ -105,13 +105,19 @@ class _HomeScreenState extends State<HomeScreen> {
     String visitorPhoneNumber = _phoneNumberController.text.trim().toString();
     String visitorReason = _reasonController.text.trim().toString();
     String visitorMeetWhom = _meetWhomController.text.trim().toString();
-    String visitorPurpose = _purposeController.text.trim().toString();
+    String visitorComingFrom = _comingFromController.text.trim().toString();
 
     final now = DateTime.now();
-    final timestamp = "${DateFormat.Hms().format(now)} ${DateFormat('dd-MM-yyyy').format(now)}";
+    final timestamp = Timestamp.fromDate(now);
     final markedBy = FirebaseAuth.instance.currentUser!.email.toString();
-    if(visitorFirstName.isEmpty || visitorPurpose.isEmpty || visitorMeetWhom.isEmpty || visitorReason.isEmpty|| visitorPhoneNumber.isEmpty || visitorLastName.isEmpty){
-      _showAlertDialog("Please add the requires fields");
+
+    if(visitorFirstName.isEmpty || visitorComingFrom.isEmpty || visitorMeetWhom.isEmpty || visitorReason.isEmpty|| visitorPhoneNumber.isEmpty || visitorLastName.isEmpty){
+      _showAlertDialog("Please add the required fields");
+      return;
+    }
+
+    if(visitorPhoneNumber.length != 10){
+      _showAlertDialog("Please enter a valid phone number");
       return;
     }
 
@@ -126,7 +132,8 @@ class _HomeScreenState extends State<HomeScreen> {
         "visitorPhoneNumber": visitorPhoneNumber,
         "visitorReason": visitorReason,
         "visitorMeetWhom" : visitorMeetWhom,
-        "visitorPurpose" : visitorPurpose,
+        "visitorComingFrom" : visitorComingFrom,
+        "entryType": selectedEntryType,
         "timestamp": timestamp,
         "markedBy": markedBy,
       });
@@ -175,9 +182,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   alignment: Alignment.topCenter,
                     child: _buildAppBar(screenWidth, screenHeight,context)
                 ),
-                SizedBox(height: screenHeight*0.05,),
+                SizedBox(height: screenHeight*0.02,),
                 SizedBox(
-                  height: screenHeight*0.7,
+                  height: screenHeight*0.8,
                   child: PageView(
                     controller: _controller,
                     children: [
@@ -240,7 +247,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   // Scaffold.of(context).openEndDrawer();
                   _navigateToPasswordScreen();
                 },
-                icon: Icon(
+                icon: _isNavigating
+                    ? CircularProgressIndicator(color: Colors.grey,)
+                    : Icon(
                   Icons.sunny,
                   color: Colors.grey,
                   size: 50,
@@ -262,6 +271,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: Column(
         children: [
+          SizedBox(height: 30,),
           Text(
             "SCAN ID CARD",
             style: GoogleFonts.poppins(
@@ -280,6 +290,7 @@ class _HomeScreenState extends State<HomeScreen> {
               )
             ),
           ),
+          SizedBox(height: 30,),
           Container(
             width: screenWidth*0.7,
             margin: EdgeInsets.only(top: 10,bottom: 10),
@@ -341,28 +352,31 @@ class _HomeScreenState extends State<HomeScreen> {
           borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.grey,width: 2)
       ),
-      child: Column(
-        children: [
-          Text(
-            "VISITOR ENTRY",
-            style: GoogleFonts.poppins(
-                fontSize: 30,
-                color: Color(0xFFA5C9E9),
-              fontWeight: FontWeight.bold
+      child: SingleChildScrollView(
+        child: Column(
+          children: [
+            SizedBox(height: 15,),
+            Text(
+              "VISITOR ENTRY",
+              style: GoogleFonts.poppins(
+                  fontSize: 30,
+                  color: Color(0xFFA5C9E9),
+                fontWeight: FontWeight.bold
+              ),
             ),
-          ),
-          Container(
-            width: screenWidth*0.5,
-            height: screenHeight*0.2,
-            decoration: BoxDecoration(
-                image: DecorationImage(
-                    image: AssetImage("lib/assets/visitor_vector.png"),
-                    fit: BoxFit.contain
-                )
+            Container(
+              width: screenWidth*0.5,
+              height: screenHeight*0.2,
+              decoration: BoxDecoration(
+                  image: DecorationImage(
+                      image: AssetImage("lib/assets/visitor_vector.png"),
+                      fit: BoxFit.contain
+                  )
+              ),
             ),
-          ),
-          _buildVisitorInfoBar(screenWidth, screenHeight)
-        ],
+            _buildVisitorInfoBar(screenWidth, screenHeight)
+          ],
+        ),
       ),
     );
   }
@@ -382,11 +396,11 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             children: [
               Expanded(
-                child: _buildTextField("First Name", "First Name"),
+                child: _buildTextField("First Name", "First Name",_firstNameController),
               ),
               SizedBox(width: 6),
               Expanded(
-                child: _buildTextField("Last Name", "Last Name"),
+                child: _buildTextField("Last Name", "Last Name",_lastNameController),
               ),
             ],
           ),
@@ -394,11 +408,11 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             children: [
               Expanded(
-                child: _buildTextField("Phone Number", "+91-XXXXX-XXXXX"),
+                child: _buildTextField("Phone Number", "+91-XXXXX-XXXXX",_phoneNumberController),
               ),
               SizedBox(width: 6),
               Expanded(
-                child: _buildTextField("Reason of Visit", "Personal / Official"),
+                child: _buildTextField("Reason of Visit", "Personal / Official",_reasonController),
               ),
             ],
           ),
@@ -406,13 +420,46 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             children: [
               Expanded(
-                child: _buildTextField("To Meet Whom?", "Mr. / Mrs. XYZ"),
+                child: _buildTextField("To Meet Whom?", "Mr. / Mrs. XYZ",_meetWhomController),
               ),
               SizedBox(width: 6),
               Expanded(
-                child: _buildTextField("Purpose of Visit", "Purpose"),
+                child: _buildTextField("Coming From", "Coming From",_comingFromController),
               ),
             ],
+          ),
+          SizedBox(height: 6),
+          Text(
+            "Entry Type",
+            style: GoogleFonts.poppins(
+              fontWeight: FontWeight.bold,
+              fontSize: 13,
+            ),
+          ),
+          SizedBox(height: 6),
+          DropdownButtonFormField<String>(
+            value: selectedEntryType,
+            hint: Text("Select Entry Type"),
+            items: ['In', 'Out']
+                .map((type) => DropdownMenuItem(
+              value: type,
+              child: Text(
+                type,
+                style: GoogleFonts.raleway(),
+              ),
+            )).toList(),
+            onChanged: (value) {
+              setState(() {
+                selectedEntryType = value!;
+              });
+            },
+            decoration: InputDecoration(
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: Colors.blue)
+              ),
+              contentPadding: EdgeInsets.symmetric(horizontal: 12),
+            ),
           ),
           SizedBox(height: 6),
           SizedBox(
@@ -427,10 +474,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
-              onPressed: () {
-                // Handle log entry action
-              },
-              child: Text(
+              onPressed: _saveVisitor,
+              child: _isLoading
+                  ? CircularProgressIndicator(color: Colors.blue,)
+                  : Text(
                 "LOG ENTRY",
                 style: GoogleFonts.poppins(
                   fontSize: 16,
@@ -440,13 +487,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
-          )
+          ),
+          SizedBox(height: 10),
         ],
       ),
     );
   }
 
-  Widget _buildTextField(String label, String hint) {
+  Widget _buildTextField(String label, String hint, TextEditingController _controller) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -459,6 +507,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 4),
         TextField(
+          controller: _controller,
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: GoogleFonts.poppins(

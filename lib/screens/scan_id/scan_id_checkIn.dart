@@ -143,7 +143,7 @@ class _ScanIdState extends State<ScanIdCheckin> {
 
         if (alreadyCheckedIn.docs.isNotEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text("$name is already checked in today. Skipping."), backgroundColor: Colors.green),
+            SnackBar(content: Text("$name is already checked in today. Skipping.",style: GoogleFonts.poppins(fontWeight: FontWeight.bold,color: Colors.red),), backgroundColor: Color(0xFFADD5FD),),
           );
           continue;
         }
@@ -164,7 +164,7 @@ class _ScanIdState extends State<ScanIdCheckin> {
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Check-in successful for all entries"), backgroundColor: Colors.green),
+        SnackBar(content: Text("Check-in successful for all entries",style: GoogleFonts.poppins(fontWeight: FontWeight.bold,color: Colors.green),), backgroundColor: Color(0xFFADD5FD),),
       );
 
       setState(() {
