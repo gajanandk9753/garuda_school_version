@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:school_guardian/companyName.dart';
 import 'package:school_guardian/custom/custom_container.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -242,26 +243,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
         await currentUser!.updatePassword(newPassword);
         }
 
-        await FirebaseFirestore.instance.collection('Teachers').doc(uid).update({
-        "email" : newEmail,
+        await FirebaseFirestore.instance.collection(companyName).doc("garudaScannerUsers").collection("users").doc(uid).update({
+          "email" : newEmail,
           "password": newPassword
         });
 
         if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Profile updated successfully!')),
-        );
+            ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Profile updated successfully!')),
+          );
         }
 
         // Reset editing mode
         setState(() {
-        isEditing = false;
-        passwordController.clear();
+            isEditing = false;
+            passwordController.clear();
         });
         } on FirebaseAuthException catch (e) {
-        if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Error: ${e.message}")),
+            if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text("Error: ${e.message}")),
         );
         }
         } catch (e) {

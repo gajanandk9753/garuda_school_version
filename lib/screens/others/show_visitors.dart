@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:school_guardian/companyName.dart';
 import 'package:school_guardian/custom/custom_container.dart';
 
 class ShowVisitors extends StatefulWidget {
@@ -32,9 +33,11 @@ class _ShowVisitorsState extends State<ShowVisitors> {
   }
 
   Future<void> _applyFilters() async {
-    Query query = FirebaseFirestore.instance.collection("Visitors");
-
-    query = query.orderBy('timestamp', descending: false);
+    Query query = FirebaseFirestore.instance
+        .collection(companyName)
+        .doc("Visitors")
+        .collection("VisitorInfo")
+        .orderBy('timestamp', descending: false);
 
     if (selectedEntryType != 'All') {
       query = query.where('entryType', isEqualTo: selectedEntryType);
@@ -55,15 +58,36 @@ class _ShowVisitorsState extends State<ShowVisitors> {
     });
   }
 
-  void _searchVisitor(){
-    String name = _searchController.text.trim();
-    String formattedName = "${name[0].toUpperCase() + name.substring(1) }";
-    Query query = FirebaseFirestore.instance.collection("Visitors");
+  void _searchVisitor() {
+    final input = _searchController.text.trim();
 
-    query = query
-        .orderBy('name')
-        .startAt([formattedName])
-        .endAt([formattedName + '\uf8ff']);
+    final base = FirebaseFirestore.instance
+        .collection(companyName)
+        .doc("Visitors")
+        .collection("VisitorInfo");
+
+    if (input.isEmpty) {
+      setState(() {
+        _filteredQuery = base.orderBy('timestamp', descending: true);
+      });
+      return;
+    }
+
+    final isPhone = RegExp(r'^\d{6,}$').hasMatch(input);
+    Query query;
+
+    if (isPhone) {
+      // exact phone match
+      query = base.where('visitorPhoneNumber', isEqualTo: input);
+    } else {
+      // prefix search on first name
+      final formatted =
+          input[0].toUpperCase() + (input.length > 1 ? input.substring(1) : '');
+      query = base
+          .orderBy('visitorFirstName')
+          .startAt([formatted])
+          .endAt(['$formatted\uf8ff']);
+    }
 
     setState(() {
       _filteredQuery = query;
@@ -71,81 +95,81 @@ class _ShowVisitorsState extends State<ShowVisitors> {
   }
 
   Future<void> _downloadData() async {
-    setState(() {
-      _isSaving = true;
-    });
+    setState(() => _isSaving = true);
 
     try {
-      // Android 11+ needs MANAGE_EXTERNAL_STORAGE
       if (Platform.isAndroid) {
         if (await Permission.manageExternalStorage.isDenied ||
             await Permission.manageExternalStorage.isPermanentlyDenied) {
           await Permission.manageExternalStorage.request();
         }
-
         if (!await Permission.manageExternalStorage.isGranted) {
-          setState(() {
-            _isSaving = false;
-          });
+          setState(() => _isSaving = false);
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text("Storage permission denied"),
-              backgroundColor: Colors.red,
-            ),
+            const SnackBar(content: Text("Storage permission denied"), backgroundColor: Colors.red),
           );
           return;
         }
       }
 
-      QuerySnapshot snapshot = await FirebaseFirestore.instance.collection("Visitors").get();
+      final snapshot = await FirebaseFirestore.instance
+          .collection(companyName)
+          .doc("Visitors")
+          .collection("VisitorInfo")
+          .orderBy("timestamp")
+          .get();
 
-      List<List<dynamic>> rows = [
-        ["Date/Time", "Visitor Name", "Purpose", "Entry Type", "Marked by"]
+      final rows = <List<dynamic>>[
+        [
+          "Date/Time",
+          "First Name",
+          "Last Name",
+          "Phone",
+          "Reason",
+          "Meet Whom",
+          "Coming From",
+          "Entry Type",
+          "Marked By"
+        ]
       ];
 
-      for (var doc in snapshot.docs) {
-        Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
+      for (final doc in snapshot.docs) {
+        final data = doc.data() as Map<String, dynamic>;
+        final ts = data["timestamp"] as Timestamp?;
+        final dt = ts?.toDate();
+        final formatted = dt != null ? DateFormat("dd/MM/yyyy HH:mm").format(dt) : "";
+
         rows.add([
-          data["timestamp"],
-          data["visitorName"],
-          data["purpose"],
-          data["entryType"],
-          data["markedBy"]
+          formatted,
+          data["visitorFirstName"] ?? "",
+          data["visitorLastName"] ?? "",
+          data["visitorPhoneNumber"] ?? "",
+          data["visitorReason"] ?? "",
+          data["visitorMeetWhom"] ?? "",
+          data["visitorComingFrom"] ?? "",
+          data["entryType"] ?? "",
+          data["markedBy"] ?? "",
         ]);
       }
 
-      String csv = ListToCsvConverter().convert(rows);
+      final csv = const ListToCsvConverter().convert(rows);
 
-      // Save to Downloads folder
-      Directory? dir;
-      if (Platform.isAndroid) {
-        dir = Directory('/storage/emulated/0/Download');
-      } else {
-        dir = await getApplicationDocumentsDirectory();
-      }
+      final dir = Platform.isAndroid
+          ? Directory('/storage/emulated/0/Download')
+          : await getApplicationDocumentsDirectory();
 
-      final file = File("${dir.path}/attendance_data${DateTime.now()}.csv");
+      final fileName = "visitors_${DateFormat("yyyy-MM-dd_HH-mm-ss").format(DateTime.now())}.csv";
+      final file = File("${dir.path}/$fileName");
       await file.writeAsString(csv);
 
-      setState(() {
-        _isSaving = false;
-      });
-
+      setState(() => _isSaving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("attendance_data${DateTime.now()}.csv saved in Downloads folder."),
-          backgroundColor: Colors.green,
-        ),
+        SnackBar(content: Text("$fileName saved successfully"), backgroundColor: Colors.green),
       );
     } catch (e) {
-      setState(() {
-        _isSaving = false;
-      });
+      setState(() => _isSaving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Error saving file: $e"),
-          backgroundColor: Colors.red,
-        ),
+        SnackBar(content: Text("Error saving file: $e"), backgroundColor: Colors.red),
       );
     }
   }
@@ -154,7 +178,9 @@ class _ShowVisitorsState extends State<ShowVisitors> {
   void initState() {
     super.initState();
     _filteredQuery = FirebaseFirestore.instance
-        .collection("Visitors")
+        .collection(companyName)
+        .doc("Visitors")
+        .collection("VisitorInfo")
         .orderBy('timestamp', descending: false);
   }
 
@@ -616,7 +642,9 @@ class _ShowVisitorsState extends State<ShowVisitors> {
 
                       if (confirm == true) {
                         await FirebaseFirestore.instance
-                            .collection("Visitors")
+                            .collection(companyName)
+                            .doc("Visitors")
+                            .collection("VisitorInfo")
                             .doc(doc.id)
                             .delete();
 

@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:school_guardian/companyName.dart';
 import 'package:school_guardian/custom/custom_container.dart';
 
 class CreateViewPassword extends StatefulWidget {
@@ -48,7 +49,7 @@ class _CreateViewPasswordState extends State<CreateViewPassword> {
     });
 
     try{
-      await FirebaseFirestore.instance.collection("viewPassword").add({
+      await FirebaseFirestore.instance.collection(companyName).doc("viewPassword").set({
         "password": password
       });
       setState(() {

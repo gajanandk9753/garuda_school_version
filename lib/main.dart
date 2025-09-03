@@ -43,8 +43,8 @@ class MyApp extends StatelessWidget {
         "/home" : (context) => HomeScreen(),
         "/view_attendance":(context) => ViewAttendance(),
         "/profile":(context) => ProfileScreen(),
-        "/add_visitor": (context) => AddVisitor(),
-        "/visitors" : (context) => ShowVisitors(),
+        "/add_visitor": (context) => AddVisitor(), // not in use
+        "/visitors" : (context) => ShowVisitors(),// Not in use
         "/check" : (context) => CheckScreen(), // hatega
         "/checkIn": (context) => ScanIdCheckin(),
         "/checkOut": (context) => ScanIdCheckout(),

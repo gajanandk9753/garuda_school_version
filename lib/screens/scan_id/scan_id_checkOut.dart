@@ -9,6 +9,8 @@ import 'package:school_guardian/custom/custom_container.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:http/http.dart' as http;
 
+import '../../companyName.dart';
+
 class ScanIdCheckout extends StatefulWidget {
   const ScanIdCheckout({super.key});
 
@@ -23,6 +25,7 @@ class _ScanIdState extends State<ScanIdCheckout> {
   Map<String, dynamic>? _scannedData;
   List<Map<String, dynamic>> scannedEntries = [];
   DateTime _lastScanTime = DateTime.now().subtract(Duration(seconds: 2));
+  final TextEditingController _reasonController = TextEditingController();
 
   String? _decryptData(String encryptedStr) {
     try {
@@ -74,7 +77,9 @@ class _ScanIdState extends State<ScanIdCheckout> {
   Future<String?> getFcmTokenFromFirestore(String name, String dob) async {
     try {
       final querySnapshot = await FirebaseFirestore.instance
-          .collection('Students')
+          .collection(companyName)
+          .doc('Students')
+          .collection("studentData")
           .where('name', isEqualTo: name)
           .where('dob', isEqualTo: dob)
           .limit(1)
@@ -94,7 +99,7 @@ class _ScanIdState extends State<ScanIdCheckout> {
   }
 
   Future<void> sendNotification(String fcmToken, String studentName, String entryType) async {
-    const url = 'https://fcm-school-1.onrender.com/send-notification';
+    const url = 'https://fcm-school-basicdemo.onrender.com/send-notification';
 
     final response = await http.post(
       Uri.parse(url),
@@ -106,7 +111,7 @@ class _ScanIdState extends State<ScanIdCheckout> {
       }),
     );
 
-    if (response.statusCode == 200) {
+    if (response.statusCode == 200){
       setState(() {
         success = true;
       });
@@ -118,7 +123,6 @@ class _ScanIdState extends State<ScanIdCheckout> {
 
   Future<void> _checkOutAll() async {
     final markedBy = FirebaseAuth.instance.currentUser!.email.toString();
-
     setState(() {
       _isCheckingOut = true;
     });
@@ -129,24 +133,35 @@ class _ScanIdState extends State<ScanIdCheckout> {
         final id = entry['id'];
         final dob = entry['dob'];
         Timestamp timestamp = Timestamp.fromDate(DateTime.now());
+        String reason = _reasonController.text.toString();
 
-        // Check if they are checked in today before checkout
+        // Before check-out, ensure they are not already checked out today
         final startOfDay = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
         final endOfDay = startOfDay.add(Duration(days: 1));
 
-        final checkedInToday = await FirebaseFirestore.instance
-            .collection("checkedStudents")
+        final alreadyCheckedOut = await FirebaseFirestore.instance
+            .collection(companyName)
+            .doc("checkedStudents")
+            .collection("entries")
             .where("name", isEqualTo: name)
             .where("dob", isEqualTo: dob)
-            .where("entryType", isEqualTo: "In")
+            .where("entryType", isEqualTo: "Out")
             .where("timestamp", isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay))
             .where("timestamp", isLessThan: Timestamp.fromDate(endOfDay))
             .get();
 
-        if (checkedInToday.docs.isEmpty) {
-          // Skip if not checked in today
+        if (alreadyCheckedOut.docs.isNotEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text("$name has not checked in today. Cannot check out."), backgroundColor: Colors.green),
+            SnackBar(
+              content: Text(
+                "$name is already checked out today. Skipping.",
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.red,
+                ),
+              ),
+              backgroundColor: Color(0xFFADD5FD),
+            ),
           );
           continue;
         }
@@ -156,18 +171,31 @@ class _ScanIdState extends State<ScanIdCheckout> {
           await sendNotification(fcmToken, name, 'Out');
         }
 
-        await FirebaseFirestore.instance.collection("checkedStudents").add({
-          "name": name,
-          "markedBy": markedBy,
-          "dob": dob,
-          "id": id,
-          "entryType": "Out",
-          "timestamp": timestamp,
+        await FirebaseFirestore.instance
+            .collection(companyName)
+            .doc("checkedStudents")
+            .collection("entries").add({
+                "name": name,
+                "markedBy": markedBy,
+                "dob": dob,
+                "id": id,
+                "entryType": "Out",
+                "timestamp": timestamp,
+                "reason": reason
         });
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Check-out successful for all valid entries"), backgroundColor: Colors.green),
+        SnackBar(
+          content: Text(
+            "Check-out successful for all entries",
+            style: GoogleFonts.poppins(
+              fontWeight: FontWeight.bold,
+              color: Colors.green,
+            ),
+          ),
+          backgroundColor: Color(0xFFADD5FD),
+        ),
       );
 
       setState(() {
@@ -175,13 +203,15 @@ class _ScanIdState extends State<ScanIdCheckout> {
         _isCheckingOut = false;
       });
     } catch (e) {
-      print("Error during check-out. Try after some time");
+      print("Error during check-out: $e");
       setState(() {
         _isCheckingOut = false;
       });
-
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Error during check-out. Try after some time"), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text("Error during check-out: $e"),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }
@@ -192,37 +222,35 @@ class _ScanIdState extends State<ScanIdCheckout> {
 
     return SafeArea(
       child: Scaffold(
+        resizeToAvoidBottomInset: true,
         body: Container(
           width: double.infinity,
           height: double.infinity,
-          decoration: BoxDecoration(
-              color: Colors.red
-          ),
-          child: Column(
-            children: [
-              _buildAppBar(screenWidth),
-              const SizedBox(height: 10),
-              _buildScanner(),
-              const SizedBox(height: 10),
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      if (scannedEntries.isNotEmpty)
-                        _buildScannedTable(screenWidth),
-                      const SizedBox(height: 20),
-                      _buildActionButtons(screenWidth),
-                      const SizedBox(height: 20),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+          decoration: const BoxDecoration(color: Colors.red),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+            ),
+            child: Column(
+              children: [
+                _buildAppBar(screenWidth), // Custom Top Bar
+                const SizedBox(height: 10),
+                _buildScanner(), // Scanner
+                const SizedBox(height: 10),
+                if (scannedEntries.isNotEmpty)
+                  _buildScannedTable(screenWidth),
+                const SizedBox(height: 20),
+                _buildActionButtons(screenWidth), // Check-Out Button
+                const SizedBox(height: 20),
+                _buildReasonTextfield(screenWidth), // Reason input at bottom
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
 
   Widget _buildAppBar(double screenWidth,) {
     return Container(
@@ -382,4 +410,30 @@ class _ScanIdState extends State<ScanIdCheckout> {
     );
   }
 
+  Widget _buildReasonTextfield(double screenWidth){
+    return Container(
+      width: screenWidth*0.85,
+      margin: EdgeInsets.all(20),
+      decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(8)
+      ),
+      child: TextField(
+        controller: _reasonController,
+        decoration: InputDecoration(
+          hintText: "Reason(Optional)",
+          hintStyle: GoogleFonts.robotoCondensed(),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(color: Colors.blue),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(color: Colors.blue),
+          ),
+        ),
+        cursorColor: Colors.blue,
+      ),
+    );
+  }
 }

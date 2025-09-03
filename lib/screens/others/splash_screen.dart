@@ -19,12 +19,9 @@ class _SplashScreenState extends State<SplashScreen> {
     super.initState();
     _timer = Timer(Duration(seconds: 3), () {
       final user = FirebaseAuth.instance.currentUser;
-
       if (user != null) {
-        // User is logged in
         Navigator.pushReplacementNamed(context, "/home");
       } else {
-        // User is not logged in
         Navigator.pushReplacementNamed(context, "/login");
       }
     });

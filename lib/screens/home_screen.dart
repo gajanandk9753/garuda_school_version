@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import 'package:school_guardian/companyName.dart';
 import 'package:school_guardian/custom/custom_container.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
@@ -48,18 +49,26 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     try {
-      final snapshot = await FirebaseFirestore.instance.collection("viewPassword").get();
+      final snapshot = await FirebaseFirestore.instance
+          .collection(companyName)
+          .doc("viewPassword")
+          .get();
 
       setState(() {
         _isNavigating = false;
       });
 
-      if (snapshot.docs.isNotEmpty) {
-        print("snapshot.docs == ${snapshot.docs}");
-        // Password exists
-        Navigator.pushNamed(context, "/enter_password");
+      if (snapshot.exists && snapshot.data() != null) {
+        final data = snapshot.data() as Map<String, dynamic>;
+        if (data.containsKey("password")) {
+          // Password exists
+          Navigator.pushNamed(context, "/enter_password");
+        } else {
+          // No password field found
+          Navigator.pushNamed(context, "/create_password");
+        }
       } else {
-        // No password found
+        // No viewPassword document found
         Navigator.pushNamed(context, "/create_password");
       }
     } catch (e) {
@@ -126,7 +135,12 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     try{
-      await FirebaseFirestore.instance.collection("Visitors").add({
+      await FirebaseFirestore
+          .instance
+          .collection(companyName)
+          .doc("Visitors")
+          .collection("VisitorInfo")
+          .add({
         "visitorFirstName": visitorFirstName,
         "visitorLastName": visitorLastName,
         "visitorPhoneNumber": visitorPhoneNumber,

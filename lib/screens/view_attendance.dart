@@ -9,6 +9,8 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:school_guardian/custom/custom_container.dart';
 import 'package:intl/intl.dart';
 
+import '../companyName.dart';
+
 
 class ViewAttendance extends StatefulWidget {
   ViewAttendance({super.key});
@@ -32,7 +34,10 @@ class _ViewAttendanceState extends State<ViewAttendance> {
   }
 
   Future<void> _applyFilters() async {
-    Query query = FirebaseFirestore.instance.collection("checkedStudents");
+    Query query = FirebaseFirestore.instance
+        .collection(companyName)
+        .doc("checkedStudents")
+        .collection("entries");
 
     query = query.orderBy('timestamp', descending: false);
 
@@ -57,7 +62,10 @@ class _ViewAttendanceState extends State<ViewAttendance> {
   void _searchStudent(){
     String name = _searchController.text.trim();
     String formattedName = "${name[0].toUpperCase() + name.substring(1) }";
-    Query query = FirebaseFirestore.instance.collection("checkedStudents");
+    Query query = FirebaseFirestore.instance
+        .collection(companyName)
+        .doc("checkedStudents")
+        .collection("entries");
 
     query = query
         .orderBy('name')
@@ -102,7 +110,9 @@ class _ViewAttendanceState extends State<ViewAttendance> {
       }
 
       QuerySnapshot snapshot = await FirebaseFirestore.instance
-          .collection("checkedStudents")
+          .collection(companyName)
+          .doc("checkedStudents")
+          .collection("entries")
           .orderBy("timestamp")
           .get();
 
@@ -113,62 +123,85 @@ class _ViewAttendanceState extends State<ViewAttendance> {
         Timestamp ts = data["timestamp"];
         DateTime dateTime = ts.toDate();
         String date = DateFormat("dd/MM/yyyy").format(dateTime);
-        String key = "$date-${data['id']}";
 
-        if (!groupedData.containsKey(key)) {
+        final entryType = data["entryType"];
+        final id = data["id"] ?? "N/A";
+        final name = data["name"] ?? "N/A";
+        final reason = data["reason"] ?? " ";
+
+        // unique session key per employee
+        String key = "$id-${groupedData.length}";
+
+        if (entryType == "In") {
           groupedData[key] = {
             "date": date,
-            "name": data["name"],
-            "id": data["id"],
-            "inTime": null,
+            "name": name,
+            "id": id,
+            "inTime": DateFormat("HH:mm").format(dateTime),
+            "inDateTime": dateTime,
             "outTime": null,
-            "inDateTime": null
+            "outDateTime": null,
+            "reason": reason,
           };
-        }
+        } else if (entryType == "Out") {
+          // find last open session for this employee
+          String? openKey = groupedData.keys.lastWhere(
+                (k) => k.startsWith(id) && groupedData[k]!["outTime"] == null,
+            orElse: () => '',
+          );
 
-        if (data["entryType"] == "In") {
-          groupedData[key]!["inTime"] = DateFormat("HH:mm").format(dateTime);
-          groupedData[key]!["inDateTime"] = dateTime;
-        } else if (data["entryType"] == "Out") {
-          groupedData[key]!["outTime"] = DateFormat("HH:mm").format(dateTime);
+          if (openKey.isNotEmpty) {
+            groupedData[openKey]!["outTime"] = DateFormat("HH:mm").format(dateTime);
+            groupedData[openKey]!["outDateTime"] = dateTime;
+          } else {
+            // Orphan "Out" without "In"
+            groupedData[key] = {
+              "date": date,
+              "name": name,
+              "id": id,
+              "inTime": null,
+              "inDateTime": null,
+              "outTime": DateFormat("HH:mm").format(dateTime),
+              "outDateTime": dateTime,
+              "reason": reason,
+            };
+          }
         }
       }
 
+      // Header row
       List<List<dynamic>> rows = [
-        ["Date", "Name", "Employee Code", "In Time (HH:MM)", "Out Time (HH:MM)", "Total Hours (HH)", "Total Minutes (MM)"]
+        [
+          "Date",
+          "Name",
+          "Employee Code",
+          "In Time (HH:MM)",
+          "Out Time (HH:MM)",
+          "Total Hours (HH)",
+          "Total Minutes (MM)",
+          "Reason"
+        ]
       ];
 
       groupedData.forEach((_, value) {
         String inTime = value["inTime"] ?? "";
         String outTime = value["outTime"] ?? "";
         DateTime? inDateTime = value["inDateTime"];
+        DateTime? outDateTime = value["outDateTime"];
+        String reason = value["reason"];
 
         int totalHours = 0;
         int totalMinutes = 0;
 
-        if (inTime.isNotEmpty) {
-          DateTime outDateTime;
-
-          if (outTime.isEmpty) {
-            // If no checkout, use current time
-            outDateTime = DateTime.now();
-            outTime = DateFormat("HH:mm").format(outDateTime);
-          } else {
-            // Parse the stored out time along with the date
-            outDateTime = DateFormat("HH:mm").parse(outTime);
-            // Adjust date to same as inDateTime
-            outDateTime = DateTime(
-              inDateTime!.year,
-              inDateTime.month,
-              inDateTime.day,
-              outDateTime.hour,
-              outDateTime.minute,
-            );
+        if (inDateTime != null && outDateTime != null) {
+          try {
+            Duration diff = outDateTime.difference(inDateTime);
+            totalHours = diff.inHours;
+            totalMinutes = diff.inMinutes % 60;
+          } catch (e) {
+            totalHours = 0;
+            totalMinutes = 0;
           }
-
-          Duration diff = outDateTime.difference(inDateTime!);
-          totalHours = diff.inHours;
-          totalMinutes = diff.inMinutes % 60;
         }
 
         rows.add([
@@ -178,7 +211,8 @@ class _ViewAttendanceState extends State<ViewAttendance> {
           inTime,
           outTime,
           totalHours,
-          totalMinutes
+          totalMinutes,
+          reason
         ]);
       });
 
@@ -191,7 +225,8 @@ class _ViewAttendanceState extends State<ViewAttendance> {
         dir = await getApplicationDocumentsDirectory();
       }
 
-      final file = File("${dir.path}/attendance_${DateFormat("dd-MM-yyyy").format(DateTime.now())}.csv");
+      final file = File(
+          "${dir.path}/attendance_${DateFormat("dd-MM-yyyy").format(DateTime.now())}_${DateTime.now()}.csv");
       await file.writeAsString(csv);
 
       setState(() {
@@ -199,14 +234,18 @@ class _ViewAttendanceState extends State<ViewAttendance> {
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("attendance_${DateFormat("dd-MM-yyyy").format(DateTime.now())} saved successfully"), backgroundColor: Colors.green),
+        SnackBar(
+          content: Text(
+              "attendance_${DateFormat("dd-MM-yyyy").format(DateTime.now())}_${DateTime.now()}.csv saved successfully"),
+          backgroundColor: Colors.green,
+        ),
       );
     } catch (e) {
       setState(() {
         _isSaving = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red),
+        SnackBar(content: Text("Getting error. Please try after some time"), backgroundColor: Colors.red),
       );
     }
   }
@@ -215,7 +254,9 @@ class _ViewAttendanceState extends State<ViewAttendance> {
   void initState() {
     super.initState();
     _filteredQuery = FirebaseFirestore.instance
-        .collection("checkedStudents")
+        .collection(companyName)
+        .doc("checkedStudents")
+        .collection("entries")
         .orderBy('timestamp', descending: false);
   }
 
@@ -328,21 +369,21 @@ class _ViewAttendanceState extends State<ViewAttendance> {
       width:screenWidth*0.9,
       height: 50,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.blue)
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.blue)
       ),
       child: Padding(
         padding: EdgeInsets.only(left: 20.0),
         child: TextField(
           controller: _searchController,
           decoration: InputDecoration(
-            hintText: "Search Employee Entry",
-            hintStyle: GoogleFonts.robotoCondensed(
-              color: Colors.blue,
-              fontSize: 22
-            ),
-            border: InputBorder.none,
-            suffixIcon: IconButton(
+              hintText: "Search Employee Entry",
+              hintStyle: GoogleFonts.robotoCondensed(
+                  color: Colors.blue,
+                  fontSize: 22
+              ),
+              border: InputBorder.none,
+              suffixIcon: IconButton(
                 onPressed: (){
                   //Search student
                 },
@@ -351,12 +392,12 @@ class _ViewAttendanceState extends State<ViewAttendance> {
                   color: Colors.blue,
                   size: 30,
                 ),
-              color: Colors.white,
-            )
+                color: Colors.white,
+              )
           ),
           cursorColor: Colors.white,
           style: GoogleFonts.poppins(
-            color: Colors.blue
+              color: Colors.blue
           ),
           onChanged: (value){
             _searchStudent();
@@ -393,11 +434,11 @@ class _ViewAttendanceState extends State<ViewAttendance> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Filter Options',
-                  style: GoogleFonts.raleway(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 20
-                  )
+                    'Filter Options',
+                    style: GoogleFonts.raleway(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 20
+                    )
                 ),
                 IconButton(
                   onPressed: _toggleFilter,
@@ -424,10 +465,10 @@ class _ViewAttendanceState extends State<ViewAttendance> {
               },
               decoration: InputDecoration(
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10)
+                    borderRadius: BorderRadius.circular(10)
                 ),
                 contentPadding: EdgeInsets.symmetric(horizontal: 12),
-                
+
               ),
             ),
             SizedBox(height: 12),
@@ -457,8 +498,8 @@ class _ViewAttendanceState extends State<ViewAttendance> {
                       ? "Select Date"
                       : DateFormat('yMMMd').format(selectedDate!),
                   style: GoogleFonts.raleway(
-                    color: Colors.black,
-                    fontSize: 16
+                      color: Colors.black,
+                      fontSize: 16
                   ),
                 ),
               ),
@@ -475,9 +516,9 @@ class _ViewAttendanceState extends State<ViewAttendance> {
                     },
                     icon:Icon(Icons.filter_alt),
                     label: Text(
-                        "Apply",
+                      "Apply",
                       style: GoogleFonts.raleway(
-                        fontWeight: FontWeight.bold
+                          fontWeight: FontWeight.bold
                       ),
                     ),
                     style: ElevatedButton.styleFrom(
@@ -487,28 +528,28 @@ class _ViewAttendanceState extends State<ViewAttendance> {
                   ),
                 ),
                 if(selectedEntryType != "All" || selectedDate != null)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      setState(() {
-                        selectedEntryType = "All";
-                        selectedDate = null;
-                      });
-                    },
-                    icon:Icon(Icons.cancel),
-                    label: Text(
-                      "Clear",
-                      style: GoogleFonts.raleway(
-                          fontWeight: FontWeight.bold
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        setState(() {
+                          selectedEntryType = "All";
+                          selectedDate = null;
+                        });
+                      },
+                      icon:Icon(Icons.cancel),
+                      label: Text(
+                        "Clear",
+                        style: GoogleFonts.raleway(
+                            fontWeight: FontWeight.bold
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.red,
+                        foregroundColor: Colors.white,
                       ),
                     ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.red,
-                      foregroundColor: Colors.white,
-                    ),
                   ),
-                ),
               ],
             ),
           ],
@@ -556,24 +597,49 @@ class _ViewAttendanceState extends State<ViewAttendance> {
           final Timestamp ts = data["timestamp"];
           final dateTime = ts.toDate();
           final date = DateFormat("dd/MM/yyyy").format(dateTime);
-          final key = "$date-${data['id']}";
 
-          if (!groupedData.containsKey(key)) {
+          final entryType = data["entryType"];
+          final id = data["id"] ?? "N/A";
+          final name = data["name"] ?? "N/A";
+          final reason = data["reason"] ?? " ";
+
+          // Unique session key (id + running index)
+          String key = "$id-${groupedData.length}";
+
+          if (entryType == "In") {
             groupedData[key] = {
               "date": date,
-              "name": data["name"] ?? "N/A",
-              "id": data["id"] ?? "N/A",
-              "inTime": null,
+              "name": name,
+              "id": id,
+              "inTime": DateFormat("HH:mm").format(dateTime),
+              "inDateTime": dateTime,
               "outTime": null,
-              "inDateTime": null,
+              "outDateTime": null,
+              "reason": reason,
             };
-          }
+          } else if (entryType == "Out") {
+            // find last open "In" for this ID
+            String? openKey = groupedData.keys.lastWhere(
+                  (k) => k.startsWith(id) && groupedData[k]!["outTime"] == null,
+              orElse: () => '',
+            );
 
-          if (data["entryType"] == "In") {
-            groupedData[key]!["inTime"] = DateFormat("HH:mm").format(dateTime);
-            groupedData[key]!["inDateTime"] = dateTime;
-          } else if (data["entryType"] == "Out") {
-            groupedData[key]!["outTime"] = DateFormat("HH:mm").format(dateTime);
+            if (openKey.isNotEmpty) {
+              groupedData[openKey]!["outTime"] = DateFormat("HH:mm").format(dateTime);
+              groupedData[openKey]!["outDateTime"] = dateTime;
+            } else {
+              // orphan Out (no matching In)
+              groupedData[key] = {
+                "date": date,
+                "name": name,
+                "id": id,
+                "inTime": null,
+                "inDateTime": null,
+                "outTime": DateFormat("HH:mm").format(dateTime),
+                "outDateTime": dateTime,
+                "reason": reason
+              };
+            }
           }
         }
 
@@ -583,21 +649,13 @@ class _ViewAttendanceState extends State<ViewAttendance> {
           String inTime = value["inTime"] ?? "Not Checked In";
           String outTime = value["outTime"] ?? "Not Checked Out";
           DateTime? inDateTime = value["inDateTime"];
+          DateTime? outDateTime = value["outDateTime"];
 
           int totalHours = 0;
           int totalMinutes = 0;
 
-          if (inTime != "Not Checked In" && outTime != "Not Checked Out" && inDateTime != null) {
+          if (inDateTime != null && outDateTime != null) {
             try {
-              DateTime parsedOut = DateFormat("HH:mm").parse(outTime);
-              DateTime outDateTime = DateTime(
-                inDateTime.year,
-                inDateTime.month,
-                inDateTime.day,
-                parsedOut.hour,
-                parsedOut.minute,
-              );
-
               Duration diff = outDateTime.difference(inDateTime);
               totalHours = diff.inHours;
               totalMinutes = diff.inMinutes % 60;
@@ -610,18 +668,14 @@ class _ViewAttendanceState extends State<ViewAttendance> {
           rows.add(
             DataRow(
               cells: [
-                DataCell(
-                    Text(
-                        value["date"],
-                        style: GoogleFonts.raleway(fontSize: 17)
-                    )
-                ),
+                DataCell(Text(value["date"], style: GoogleFonts.raleway(fontSize: 17))),
                 DataCell(Text(value["name"], style: GoogleFonts.raleway(fontSize: 17))),
                 DataCell(Text(value["id"], style: GoogleFonts.raleway(fontSize: 17))),
                 DataCell(Text(inTime, style: GoogleFonts.raleway(fontSize: 17))),
                 DataCell(Text(outTime, style: GoogleFonts.raleway(fontSize: 17))),
                 DataCell(Text(totalHours.toString(), style: GoogleFonts.raleway(fontSize: 17))),
                 DataCell(Text(totalMinutes.toString(), style: GoogleFonts.raleway(fontSize: 17))),
+                DataCell(Text(value["reason"], style: GoogleFonts.raleway(fontSize: 17))),
               ],
             ),
           );
@@ -631,7 +685,7 @@ class _ViewAttendanceState extends State<ViewAttendance> {
           width: screenWidth * 0.95,
           padding: const EdgeInsets.only(bottom: 10),
           decoration: BoxDecoration(
-            color: Color(0xFFADD5FD),
+            color: const Color(0xFFADD5FD),
             borderRadius: BorderRadius.circular(10),
           ),
           child: SingleChildScrollView(
@@ -646,6 +700,7 @@ class _ViewAttendanceState extends State<ViewAttendance> {
                 DataColumn(label: Text("Out Time (HH:MM)", style: GoogleFonts.robotoCondensed(fontSize: 20, fontWeight: FontWeight.bold))),
                 DataColumn(label: Text("Total Hours (HH)", style: GoogleFonts.robotoCondensed(fontSize: 20, fontWeight: FontWeight.bold))),
                 DataColumn(label: Text("Total Minutes (MM)", style: GoogleFonts.robotoCondensed(fontSize: 20, fontWeight: FontWeight.bold))),
+                DataColumn(label: Text("Reason", style: GoogleFonts.robotoCondensed(fontSize: 20, fontWeight: FontWeight.bold))),
               ],
               rows: rows,
             ),
@@ -654,5 +709,6 @@ class _ViewAttendanceState extends State<ViewAttendance> {
       },
     );
   }
+
 
 }

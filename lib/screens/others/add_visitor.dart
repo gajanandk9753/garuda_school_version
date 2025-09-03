@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import 'package:school_guardian/companyName.dart';
 import 'package:school_guardian/custom/custom_container.dart';
 
 class AddVisitor extends StatefulWidget {
@@ -63,7 +64,7 @@ class _AddVisitorState extends State<AddVisitor> {
     });
 
     try{
-      await FirebaseFirestore.instance.collection("Visitors").add({
+      await FirebaseFirestore.instance.collection(companyName).doc("Visitors").collection("visitorRecords").add({
         "visitorName": visitorName,
         "purpose" : purpose,
         "entryType": _entryType,

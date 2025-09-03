@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:school_guardian/companyName.dart';
 import 'package:school_guardian/custom/custom_container.dart';
 
 class SignUp extends StatefulWidget {
@@ -80,11 +81,17 @@ class _SignUpState extends State<SignUp> {
       ));
 
      final uid = userCredential.user?.uid;
-     await FirebaseFirestore.instance.collection("garudaScannerUsers").doc(uid).set({
-       "email": email,
-       "uid": uid,
-       "password": password
-      });
+
+     await FirebaseFirestore
+         .instance
+         .collection(companyName)
+         .doc("garudaScannerUsers")
+         .collection("users")
+         .add({
+             "email": email,
+             "uid": uid,
+             "password": password
+         });
 
       _emailController.clear();
       _passwordController.clear();

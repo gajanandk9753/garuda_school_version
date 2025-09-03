@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:school_guardian/companyName.dart';
 import 'package:school_guardian/custom/custom_container.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:http/http.dart' as http;
@@ -22,6 +23,7 @@ class _ScanIdState extends State<ScanIdCheckin> {
   Map<String, dynamic>? _scannedData;
   List<Map<String, dynamic>> scannedEntries = [];
   DateTime _lastScanTime = DateTime.now().subtract(Duration(seconds: 2));
+  final TextEditingController _reasonController = TextEditingController();
 
   String? _decryptData(String encryptedStr) {
     try {
@@ -72,7 +74,9 @@ class _ScanIdState extends State<ScanIdCheckin> {
   Future<String?> getFcmTokenFromFirestore(String name, String dob) async {
     try {
       final querySnapshot = await FirebaseFirestore.instance
-          .collection('Students')
+          .collection(companyName)
+          .doc('Students')
+          .collection("studentData")
           .where('name', isEqualTo: name)
           .where('dob', isEqualTo: dob)
           .limit(1)
@@ -92,7 +96,7 @@ class _ScanIdState extends State<ScanIdCheckin> {
   }
 
   Future<void> sendNotification(String fcmToken, String studentName, String entryType) async {
-    const url = 'https://fcm-school-1.onrender.com/send-notification';
+    const url = 'https://fcm-school-basicdemo.onrender.com/send-notification';
 
     final response = await http.post(
       Uri.parse(url),
@@ -116,7 +120,6 @@ class _ScanIdState extends State<ScanIdCheckin> {
 
   Future<void> _checkInAll() async {
     final markedBy = FirebaseAuth.instance.currentUser!.email.toString();
-
     setState(() {
       _isCheckingIn = true;
     });
@@ -127,13 +130,16 @@ class _ScanIdState extends State<ScanIdCheckin> {
         final id = entry['id'];
         final dob = entry['dob'];
         Timestamp timestamp = Timestamp.fromDate(DateTime.now());
+        String reason = _reasonController.text.toString();
 
         // Before check-in, ensure they are not already checked in today
         final startOfDay = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
         final endOfDay = startOfDay.add(Duration(days: 1));
 
         final alreadyCheckedIn = await FirebaseFirestore.instance
-            .collection("checkedStudents")
+            .collection(companyName)
+            .doc("checkedStudents")
+            .collection("entries")
             .where("name", isEqualTo: name)
             .where("dob", isEqualTo: dob)
             .where("entryType", isEqualTo: "In")
@@ -143,7 +149,16 @@ class _ScanIdState extends State<ScanIdCheckin> {
 
         if (alreadyCheckedIn.docs.isNotEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text("$name is already checked in today. Skipping.",style: GoogleFonts.poppins(fontWeight: FontWeight.bold,color: Colors.red),), backgroundColor: Color(0xFFADD5FD),),
+            SnackBar(
+              content: Text(
+                "$name is already checked in today. Skipping.",
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.red,
+                ),
+              ),
+              backgroundColor: Color(0xFFADD5FD),
+            ),
           );
           continue;
         }
@@ -153,18 +168,32 @@ class _ScanIdState extends State<ScanIdCheckin> {
           await sendNotification(fcmToken, name, 'In');
         }
 
-        await FirebaseFirestore.instance.collection("checkedStudents").add({
+        await FirebaseFirestore.instance
+            .collection(companyName)
+            .doc("checkedStudents")
+            .collection("entries")
+            .add({
           "name": name,
           "markedBy": markedBy,
           "dob": dob,
           "id": id,
           "entryType": "In",
           "timestamp": timestamp,
+          "reason" : reason
         });
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Check-in successful for all entries",style: GoogleFonts.poppins(fontWeight: FontWeight.bold,color: Colors.green),), backgroundColor: Color(0xFFADD5FD),),
+        SnackBar(
+          content: Text(
+            "Check-in successful for all entries",
+            style: GoogleFonts.poppins(
+              fontWeight: FontWeight.bold,
+              color: Colors.green,
+            ),
+          ),
+          backgroundColor: Color(0xFFADD5FD),
+        ),
       );
 
       setState(() {
@@ -176,9 +205,11 @@ class _ScanIdState extends State<ScanIdCheckin> {
       setState(() {
         _isCheckingIn = false;
       });
-
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Error during check-in: $e"), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text("Error during check-in: $e"),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }
@@ -189,37 +220,35 @@ class _ScanIdState extends State<ScanIdCheckin> {
 
     return SafeArea(
       child: Scaffold(
+        resizeToAvoidBottomInset: true,
         body: Container(
           width: double.infinity,
           height: double.infinity,
-          decoration: BoxDecoration(
-              color: Colors.green
-          ),
-          child: Column(
-            children: [
-              // Fixed App Bar
-              _buildAppBar(screenWidth),
-              const SizedBox(height: 10),
+          decoration: const BoxDecoration(color: Colors.green),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+            ),
+            child: Column(
+              children: [
+                // Fixed App Bar
+                _buildAppBar(screenWidth),
+                const SizedBox(height: 10),
 
-              // Fixed Scanner
-              _buildScanner(),
-              const SizedBox(height: 10),
+                // Fixed Scanner
+                _buildScanner(),
+                const SizedBox(height: 10),
 
-              // Scrollable Section
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      if (scannedEntries.isNotEmpty)
-                        _buildScannedTable(screenWidth),
-                      const SizedBox(height: 20),
-                      _buildActionButtons(screenWidth),
-                      const SizedBox(height: 20),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+                if (scannedEntries.isNotEmpty)
+                  _buildScannedTable(screenWidth),
+                const SizedBox(height: 20),
+
+                _buildActionButtons(screenWidth),
+                const SizedBox(height: 20),
+
+                _buildReasonTextfield(screenWidth),
+              ],
+            ),
           ),
         ),
       ),
@@ -384,4 +413,30 @@ class _ScanIdState extends State<ScanIdCheckin> {
     );
   }
 
+  Widget _buildReasonTextfield(double screenWidth){
+    return Container(
+      width: screenWidth*0.85,
+      margin: EdgeInsets.all(20),
+      decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(8)
+      ),
+      child: TextField(
+        controller: _reasonController,
+        decoration: InputDecoration(
+          hintText: "Reason(Optional)",
+          hintStyle: GoogleFonts.robotoCondensed(),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(color: Colors.blue),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(color: Colors.blue),
+          ),
+        ),
+        cursorColor: Colors.blue,
+      ),
+    );
+  }
 }

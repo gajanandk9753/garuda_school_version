@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:school_guardian/companyName.dart';
 import 'package:school_guardian/custom/custom_container.dart';
 
 class EnterViewPassword extends StatefulWidget {
@@ -60,9 +61,12 @@ class _EnterViewPasswordState extends State<EnterViewPassword> {
     });
 
     try {
-      final snapshot = await FirebaseFirestore.instance.collection("viewPassword").get();
+      final snapshot = await FirebaseFirestore.instance
+          .collection(companyName)
+          .doc("viewPassword")
+          .get();
 
-      if (snapshot.docs.isEmpty) {
+      if (!snapshot.exists) {
         setState(() {
           _isChecking = false;
         });
@@ -70,13 +74,13 @@ class _EnterViewPasswordState extends State<EnterViewPassword> {
         return;
       }
 
-      final storedPassword = snapshot.docs.first['password']; // Get the field value
+      final data = snapshot.data() as Map<String, dynamic>;
+      final storedPassword = data['password'];
 
       if (enteredPassword == storedPassword) {
         setState(() {
           _isChecking = false;
         });
-        // Navigator.pushReplacementNamed(context, "/view_attendance"); // Categories will be opened from here
         Navigator.pushReplacementNamed(context, "/categories");
       } else {
         setState(() {
@@ -93,6 +97,7 @@ class _EnterViewPasswordState extends State<EnterViewPassword> {
       _showAlertDialog("Error checking password: $e");
     }
   }
+
 
   Future<void> _forgotPassword() async{
     _showForgotAlertDialog("Contact the ZeltaClimb team to get your password");
