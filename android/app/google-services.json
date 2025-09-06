@@ -7,6 +7,25 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:343279875648:android:30f9bf75f5392aee0dd1a5",
+        "android_client_info": {
+          "package_name": "com.example.garuda_qr_maker"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCkS8aX8UjhWQIrxu1Q-iqwdIAFNAIvV-o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:343279875648:android:1e2f43d446520d830dd1a5",
         "android_client_info": {
           "package_name": "com.example.school_guardian"

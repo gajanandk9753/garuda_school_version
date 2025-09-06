@@ -1,1 +1,1 @@
-const String companyName = "zeltaClimb";
+const String companyName = "ZeltaClimb";

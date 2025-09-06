@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:school_guardian/screens/categories/categories_screen.dart';
+import 'package:school_guardian/screens/checkOut_visitors.dart';
 import 'package:school_guardian/screens/others/add_visitor.dart';
 import 'package:school_guardian/screens/others/auth_gate.dart';
 import 'package:school_guardian/screens/others/check_screen.dart';
@@ -44,7 +45,8 @@ class MyApp extends StatelessWidget {
         "/view_attendance":(context) => ViewAttendance(),
         "/profile":(context) => ProfileScreen(),
         "/add_visitor": (context) => AddVisitor(), // not in use
-        "/visitors" : (context) => ShowVisitors(),// Not in use
+        "/visitors" : (context) => ShowVisitors(),
+        "/checkOutVisitors": (context) => CheckOutVisitors(),
         "/check" : (context) => CheckScreen(), // hatega
         "/checkIn": (context) => ScanIdCheckin(),
         "/checkOut": (context) => ScanIdCheckout(),

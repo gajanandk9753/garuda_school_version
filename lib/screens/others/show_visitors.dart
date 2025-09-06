@@ -18,7 +18,6 @@ class ShowVisitors extends StatefulWidget {
 }
 
 class _ShowVisitorsState extends State<ShowVisitors> {
-
   final TextEditingController _searchController = TextEditingController();
   bool _showFilter = false;
   bool _isSaving = false;
@@ -26,7 +25,7 @@ class _ShowVisitorsState extends State<ShowVisitors> {
   DateTime? selectedDate;
   late Query _filteredQuery;
 
-  void _toggleFilter(){
+  void _toggleFilter() {
     setState(() {
       _showFilter = !_showFilter;
     });
@@ -44,11 +43,13 @@ class _ShowVisitorsState extends State<ShowVisitors> {
     }
 
     if (selectedDate != null) {
-      final startOfDay = DateTime(selectedDate!.year, selectedDate!.month, selectedDate!.day);
+      final startOfDay =
+      DateTime(selectedDate!.year, selectedDate!.month, selectedDate!.day);
       final endOfDay = startOfDay.add(const Duration(days: 1));
 
       query = query
-          .where('timestamp', isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay))
+          .where('timestamp',
+          isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay))
           .where('timestamp', isLessThan: Timestamp.fromDate(endOfDay));
     }
 
@@ -77,10 +78,8 @@ class _ShowVisitorsState extends State<ShowVisitors> {
     Query query;
 
     if (isPhone) {
-      // exact phone match
       query = base.where('visitorPhoneNumber', isEqualTo: input);
     } else {
-      // prefix search on first name
       final formatted =
           input[0].toUpperCase() + (input.length > 1 ? input.substring(1) : '');
       query = base
@@ -106,7 +105,9 @@ class _ShowVisitorsState extends State<ShowVisitors> {
         if (!await Permission.manageExternalStorage.isGranted) {
           setState(() => _isSaving = false);
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Storage permission denied"), backgroundColor: Colors.red),
+            const SnackBar(
+                content: Text("Storage permission denied"),
+                backgroundColor: Colors.red),
           );
           return;
         }
@@ -122,13 +123,13 @@ class _ShowVisitorsState extends State<ShowVisitors> {
       final rows = <List<dynamic>>[
         [
           "Date/Time",
-          "First Name",
-          "Last Name",
+          "Visitor Name",
           "Phone",
           "Reason",
           "Meet Whom",
           "Coming From",
           "Entry Type",
+          "Checkout Status",
           "Marked By"
         ]
       ];
@@ -139,15 +140,23 @@ class _ShowVisitorsState extends State<ShowVisitors> {
         final dt = ts?.toDate();
         final formatted = dt != null ? DateFormat("dd/MM/yyyy HH:mm").format(dt) : "";
 
+        String checkoutStatus;
+        if (data['entryType'] == 'Out' && data['checkOutTime'] != null) {
+          final coTime = (data['checkOutTime'] as Timestamp).toDate();
+          checkoutStatus = DateFormat("dd/MM/yyyy HH:mm").format(coTime);
+        } else {
+          checkoutStatus = "Not Checked Out";
+        }
+
         rows.add([
           formatted,
-          data["visitorFirstName"] ?? "",
-          data["visitorLastName"] ?? "",
+          (data["visitorFirstName"] ?? "") + " " + (data["visitorLastName"] ?? ""),
           data["visitorPhoneNumber"] ?? "",
           data["visitorReason"] ?? "",
           data["visitorMeetWhom"] ?? "",
           data["visitorComingFrom"] ?? "",
           data["entryType"] ?? "",
+          checkoutStatus,
           data["markedBy"] ?? "",
         ]);
       }
@@ -158,18 +167,22 @@ class _ShowVisitorsState extends State<ShowVisitors> {
           ? Directory('/storage/emulated/0/Download')
           : await getApplicationDocumentsDirectory();
 
-      final fileName = "visitors_${DateFormat("yyyy-MM-dd_HH-mm-ss").format(DateTime.now())}.csv";
+      final fileName =
+          "visitors_${DateFormat("yyyy-MM-dd_HH-mm-ss").format(DateTime.now())}.csv";
       final file = File("${dir.path}/$fileName");
       await file.writeAsString(csv);
 
       setState(() => _isSaving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("$fileName saved successfully"), backgroundColor: Colors.green),
+        SnackBar(
+            content: Text("$fileName saved successfully"),
+            backgroundColor: Colors.green),
       );
     } catch (e) {
       setState(() => _isSaving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Error saving file: $e"), backgroundColor: Colors.red),
+        SnackBar(
+            content: Text("Error saving file: $e"), backgroundColor: Colors.red),
       );
     }
   }
@@ -197,19 +210,16 @@ class _ShowVisitorsState extends State<ShowVisitors> {
                 child: Column(
                   children: [
                     _buildAppBar(screenWidth, screenHeight),
-                    SizedBox(height: 40,),
+                    SizedBox(height: 40),
                     _buildSearchbar(screenWidth, screenHeight),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         GestureDetector(
-                          onTap: () {
-                            // Open a setting bar to add search filters
-                            _toggleFilter();
-                          },
+                          onTap: _toggleFilter,
                           child: Padding(
-                            padding: const EdgeInsets.only(left: 20.0,top: 20),
+                            padding: const EdgeInsets.only(left: 20.0, top: 20),
                             child: Row(
                               children: [
                                 Icon(
@@ -217,34 +227,30 @@ class _ShowVisitorsState extends State<ShowVisitors> {
                                   color: Colors.blue,
                                   size: 38,
                                 ),
-                                SizedBox(width: 10,),
+                                SizedBox(width: 10),
                                 Text(
                                   "Filters",
                                   style: GoogleFonts.robotoCondensed(
-                                      color: Colors.blue,
-                                      fontSize: 27
-                                  ),
+                                      color: Colors.blue, fontSize: 27),
                                 ),
                               ],
                             ),
                           ),
                         ),
                         Padding(
-                          padding: const EdgeInsets.only(top: 20.0,right: 10),
+                          padding: const EdgeInsets.only(top: 20.0, right: 10),
                           child: _isSaving
-                              ? CircularProgressIndicator(color: Colors.blue,)
+                              ? CircularProgressIndicator(color: Colors.blue)
                               : IconButton(
-                              onPressed: (){
-                                //Download data in .csv
-                                _downloadData();
-                              },
-                              icon: Icon(Icons.download,color: Colors.blue,size: 28,)
+                            onPressed: _downloadData,
+                            icon:
+                            Icon(Icons.download, color: Colors.blue, size: 28),
                           ),
                         )
                       ],
                     ),
                     SizedBox(height: 20),
-                    _buildAttendanceTable(context,screenWidth,screenHeight)
+                    _buildAttendanceTable(context, screenWidth, screenHeight)
                   ],
                 ),
               ),
@@ -262,7 +268,7 @@ class _ShowVisitorsState extends State<ShowVisitors> {
       height: 80,
       decoration: BoxDecoration(
         color: Color(0xFFADD5FD),
-        borderRadius: BorderRadius.only(
+        borderRadius: const BorderRadius.only(
           bottomLeft: Radius.circular(10),
           bottomRight: Radius.circular(10),
         ),
@@ -275,7 +281,7 @@ class _ShowVisitorsState extends State<ShowVisitors> {
               width: 130,
               height: 60,
               decoration: BoxDecoration(
-                image: DecorationImage(
+                image: const DecorationImage(
                   image: AssetImage("lib/assets/Garuda_basic_logo.png"),
                   fit: BoxFit.contain,
                 ),
@@ -290,40 +296,31 @@ class _ShowVisitorsState extends State<ShowVisitors> {
 
   Widget _buildSearchbar(double screenWidth, double screenHeight) {
     return Container(
-      width:screenWidth*0.9,
+      width: screenWidth * 0.9,
       height: 50,
       decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.blue)
-      ),
+          border: Border.all(color: Colors.blue)),
       child: Padding(
         padding: EdgeInsets.only(left: 20.0),
         child: TextField(
           controller: _searchController,
           decoration: InputDecoration(
               hintText: "Search visitor",
-              hintStyle: GoogleFonts.robotoCondensed(
-                  color: Colors.blue,
-                  fontSize: 22
-              ),
+              hintStyle:
+              GoogleFonts.robotoCondensed(color: Colors.blue, fontSize: 22),
               border: InputBorder.none,
               suffixIcon: IconButton(
-                onPressed: (){
-                  //Search student
-                },
+                onPressed: _searchVisitor,
                 icon: Icon(
                   Icons.search,
-                  color: Colors.blue  ,
+                  color: Colors.blue,
                   size: 30,
                 ),
-                color: Colors.blue,
-              )
-          ),
-          cursorColor: Colors.blue  ,
-          style: GoogleFonts.robotoCondensed(
-              color: Colors.blue
-          ),
-          onChanged: (value){
+              )),
+          cursorColor: Colors.blue,
+          style: GoogleFonts.robotoCondensed(color: Colors.blue),
+          onChanged: (value) {
             _searchVisitor();
           },
         ),
@@ -357,13 +354,9 @@ class _ShowVisitorsState extends State<ShowVisitors> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                    'Filter Options',
+                Text('Filter Options',
                     style: GoogleFonts.raleway(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 20
-                    )
-                ),
+                        fontWeight: FontWeight.bold, fontSize: 20)),
                 IconButton(
                   onPressed: _toggleFilter,
                   icon: const Icon(Icons.cancel_outlined),
@@ -381,18 +374,17 @@ class _ShowVisitorsState extends State<ShowVisitors> {
                   type,
                   style: GoogleFonts.raleway(),
                 ),
-              )).toList(),
+              ))
+                  .toList(),
               onChanged: (value) {
                 setState(() {
                   selectedEntryType = value!;
                 });
               },
               decoration: InputDecoration(
-                border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10)
-                ),
+                border:
+                OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                 contentPadding: EdgeInsets.symmetric(horizontal: 12),
-
               ),
             ),
             SizedBox(height: 12),
@@ -412,7 +404,8 @@ class _ShowVisitorsState extends State<ShowVisitors> {
               },
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+                padding:
+                const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
                 decoration: BoxDecoration(
                   border: Border.all(color: Colors.grey.shade400),
                   borderRadius: BorderRadius.circular(10),
@@ -421,10 +414,8 @@ class _ShowVisitorsState extends State<ShowVisitors> {
                   selectedDate == null
                       ? "Select Date"
                       : DateFormat('yMMMd').format(selectedDate!),
-                  style: GoogleFonts.raleway(
-                      color: Colors.black,
-                      fontSize: 16
-                  ),
+                  style:
+                  GoogleFonts.raleway(color: Colors.black, fontSize: 16),
                 ),
               ),
             ),
@@ -435,15 +426,11 @@ class _ShowVisitorsState extends State<ShowVisitors> {
                 Align(
                   alignment: Alignment.centerRight,
                   child: ElevatedButton.icon(
-                    onPressed: () {
-                      _applyFilters();
-                    },
-                    icon:Icon(Icons.filter_alt),
+                    onPressed: _applyFilters,
+                    icon: Icon(Icons.filter_alt),
                     label: Text(
                       "Apply",
-                      style: GoogleFonts.raleway(
-                          fontWeight: FontWeight.bold
-                      ),
+                      style: GoogleFonts.raleway(fontWeight: FontWeight.bold),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,
@@ -451,7 +438,7 @@ class _ShowVisitorsState extends State<ShowVisitors> {
                     ),
                   ),
                 ),
-                if(selectedEntryType != "All" || selectedDate != null)
+                if (selectedEntryType != "All" || selectedDate != null)
                   Align(
                     alignment: Alignment.centerLeft,
                     child: ElevatedButton.icon(
@@ -461,12 +448,10 @@ class _ShowVisitorsState extends State<ShowVisitors> {
                           selectedDate = null;
                         });
                       },
-                      icon:Icon(Icons.cancel),
+                      icon: Icon(Icons.cancel),
                       label: Text(
                         "Clear",
-                        style: GoogleFonts.raleway(
-                            fontWeight: FontWeight.bold
-                        ),
+                        style: GoogleFonts.raleway(fontWeight: FontWeight.bold),
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.red,
@@ -482,134 +467,104 @@ class _ShowVisitorsState extends State<ShowVisitors> {
     );
   }
 
-  Widget _buildAttendanceTable(BuildContext context,double screenWidth, double screenHeight){
+  Widget _buildAttendanceTable(
+      BuildContext context, double screenWidth, double screenHeight) {
     return StreamBuilder<QuerySnapshot>(
         stream: _filteredQuery.snapshots(),
-        builder: (context, snapshot){
-          if(snapshot.hasError){
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
             return Text(
               "Error in loading data.",
-              style: GoogleFonts.robotoCondensed(
-                  color: Colors.red,
-                  fontSize: 20
-              ),
+              style: GoogleFonts.robotoCondensed(color: Colors.red, fontSize: 20),
             );
           }
+
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: Colors.white,));
+            return const Center(
+                child: CircularProgressIndicator(color: Colors.white));
           }
 
           final students = snapshot.data!.docs;
-          if(students.isEmpty){
+          if (students.isEmpty) {
             return Center(
                 child: Text(
                   "No entries found",
-                  style: GoogleFonts.robotoCondensed(
-                      color: Colors.red,
-                      fontSize: 24
-                  ),
+                  style: GoogleFonts.robotoCondensed(color: Colors.red, fontSize: 24),
                 ));
           }
 
           return Container(
-            width: screenWidth*0.95,
+            width: screenWidth * 0.95,
             decoration: BoxDecoration(
                 color: Color(0xFFADD5FD),
-                borderRadius: BorderRadius.circular(15)
-            ),
+                borderRadius: BorderRadius.circular(15)),
             child: SingleChildScrollView(
-              scrollDirection:  Axis.horizontal,
+              scrollDirection: Axis.horizontal,
               child: DataTable(
                 columnSpacing: 24,
-                columns:[
+                columns: [
                   DataColumn(
                     label: Text(
                       "Date/Time",
                       style: GoogleFonts.robotoCondensed(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold
-                      ),
+                          fontSize: 20, fontWeight: FontWeight.bold),
                     ),
-
                   ),
                   DataColumn(
                       label: Text(
-                        "Visitor First Name",
+                        "Visitor Name",
                         style: GoogleFonts.robotoCondensed(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold
-                        ),
-                      )
-                  ),
-                  DataColumn(
-                      label: Text(
-                        "Visitor Last Name",
-                        style: GoogleFonts.robotoCondensed(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold
-                        ),
-                      )
-                  ),
+                            fontSize: 20, fontWeight: FontWeight.bold),
+                      )),
                   DataColumn(
                       label: Text(
                         "Phone Number",
                         style: GoogleFonts.robotoCondensed(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold
-                        ),
-                      )
-                  ),
+                            fontSize: 20, fontWeight: FontWeight.bold),
+                      )),
                   DataColumn(
                       label: Text(
                         "Reason",
                         style: GoogleFonts.robotoCondensed(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold
-                        ),
-                      )
-                  ),
+                            fontSize: 20, fontWeight: FontWeight.bold),
+                      )),
                   DataColumn(
                       label: Text(
                         "Meet whom",
                         style: GoogleFonts.robotoCondensed(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold
-                        ),
-                      )
-                  ),
+                            fontSize: 20, fontWeight: FontWeight.bold),
+                      )),
                   DataColumn(
                       label: Text(
                         "Coming From",
                         style: GoogleFonts.robotoCondensed(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold
-                        ),
-                      )
-                  ),
+                            fontSize: 20, fontWeight: FontWeight.bold),
+                      )),
                   DataColumn(
                       label: Text(
                         "Entry Type",
                         style: GoogleFonts.robotoCondensed(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold
-                        ),
-                      )
-                  ),
+                            fontSize: 20, fontWeight: FontWeight.bold),
+                      )),
+                  DataColumn(
+                      label: Text(
+                        "Checkout Status",
+                        style: GoogleFonts.robotoCondensed(
+                            fontSize: 20, fontWeight: FontWeight.bold),
+                      )),
                   DataColumn(
                       label: Text(
                         "Marked By",
                         style: GoogleFonts.robotoCondensed(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold
-                        ),
-                      )
-                  ),
+                            fontSize: 20, fontWeight: FontWeight.bold),
+                      )),
                 ],
-                rows:students.map((doc) {
+                rows: students.map((doc) {
                   final data = doc.data() as Map<String, dynamic>;
                   final timestamp = data['timestamp'] as Timestamp?;
                   final firstName = data['visitorFirstName'] ?? 'N/A';
-                  final lastName = data['visitorLastName'] ?? 'N/A';
+                  final lastName = data['visitorLastName'] ?? ' ';
+                  final visitorName = "$firstName $lastName";
                   final phoneNumber = data['visitorPhoneNumber'] ?? 'N/A';
                   final reason = data['visitorReason'] ?? 'N/A';
                   final meetWhom = data['visitorMeetWhom'] ?? 'N/A';
@@ -620,13 +575,22 @@ class _ShowVisitorsState extends State<ShowVisitors> {
                       ? DateFormat('M/dd/yy HH:mm').format(timestamp.toDate())
                       : 'Unknown';
 
+                  String checkoutStatus;
+                  if (entryType == "Out" && data['checkOutTime'] != null) {
+                    checkoutStatus = DateFormat('M/dd/yy HH:mm')
+                        .format((data['checkOutTime'] as Timestamp).toDate());
+                  } else {
+                    checkoutStatus = "Not Checked Out";
+                  }
+
                   return DataRow(
                     onLongPress: () async {
                       final confirm = await showDialog<bool>(
                         context: context,
                         builder: (context) => AlertDialog(
                           title: Text("Delete Entry"),
-                          content: Text("Are you sure you want to delete this visitor entry?"),
+                          content:
+                          Text("Are you sure you want to delete this visitor entry?"),
                           actions: [
                             TextButton(
                               onPressed: () => Navigator.of(context).pop(false),
@@ -657,80 +621,21 @@ class _ShowVisitorsState extends State<ShowVisitors> {
                       }
                     },
                     cells: [
-                      DataCell(
-                          Text(
-                            formattedTime,
-                            style: GoogleFonts.raleway(
-                                fontSize: 17
-                            ),
-                          )),
-                      DataCell(
-                        Text(
-                          firstName,
-                          style: GoogleFonts.raleway(
-                              fontSize: 17
-                          ),
-                        ),
-                      ),
-                      DataCell(
-                        Text(
-                          lastName,
-                          style: GoogleFonts.raleway(
-                              fontSize: 17
-                          ),
-                        ),
-                      ),
-                      DataCell(
-                        Text(
-                          phoneNumber,
-                          style: GoogleFonts.raleway(
-                              fontSize: 17
-                          ),
-                        ),
-                      ),
-                      DataCell(
-                        Text(
-                          reason,
-                          style: GoogleFonts.raleway(
-                              fontSize: 17
-                          ),
-                        ),
-                      ),
-                      DataCell(
-                        Text(
-                          meetWhom,
-                          style: GoogleFonts.raleway(
-                              fontSize: 17
-                          ),
-                        ),
-                      ),
-                      DataCell(
-                        Text(
-                          comingFrom,
-                          style: GoogleFonts.raleway(
-                              fontSize: 17
-                          ),
-                        ),
-                      ),
-                      DataCell(
-                          Text(
-                            entryType,
-                            style: GoogleFonts.raleway(
-                                fontSize: 17
-                            ),)),
-                      DataCell(
-                          Text(
-                            markedBy,
-                            style: GoogleFonts.raleway(
-                                fontSize: 17
-                            ),)),
+                      DataCell(Text(formattedTime, style: GoogleFonts.raleway(fontSize: 17))),
+                      DataCell(Text(visitorName, style: GoogleFonts.raleway(fontSize: 17))),
+                      DataCell(Text(phoneNumber, style: GoogleFonts.raleway(fontSize: 17))),
+                      DataCell(Text(reason, style: GoogleFonts.raleway(fontSize: 17))),
+                      DataCell(Text(meetWhom, style: GoogleFonts.raleway(fontSize: 17))),
+                      DataCell(Text(comingFrom, style: GoogleFonts.raleway(fontSize: 17))),
+                      DataCell(Text(entryType, style: GoogleFonts.raleway(fontSize: 17))),
+                      DataCell(Text(checkoutStatus, style: GoogleFonts.raleway(fontSize: 17))),
+                      DataCell(Text(markedBy, style: GoogleFonts.raleway(fontSize: 17))),
                     ],
                   );
                 }).toList(),
               ),
             ),
           );
-        }
-    );
+        });
   }
 }

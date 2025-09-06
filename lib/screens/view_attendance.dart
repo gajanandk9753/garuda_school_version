@@ -103,7 +103,10 @@ class _ViewAttendanceState extends State<ViewAttendance> {
             _isSaving = false;
           });
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text("Storage permission denied"), backgroundColor: Colors.red),
+            const SnackBar(
+              content: Text("Storage permission denied"),
+              backgroundColor: Colors.red,
+            ),
           );
           return;
         }
@@ -129,7 +132,6 @@ class _ViewAttendanceState extends State<ViewAttendance> {
         final name = data["name"] ?? "N/A";
         final reason = data["reason"] ?? " ";
 
-        // unique session key per employee
         String key = "$id-${groupedData.length}";
 
         if (entryType == "In") {
@@ -144,17 +146,16 @@ class _ViewAttendanceState extends State<ViewAttendance> {
             "reason": reason,
           };
         } else if (entryType == "Out") {
-          // find last open session for this employee
           String? openKey = groupedData.keys.lastWhere(
                 (k) => k.startsWith(id) && groupedData[k]!["outTime"] == null,
             orElse: () => '',
           );
 
           if (openKey.isNotEmpty) {
-            groupedData[openKey]!["outTime"] = DateFormat("HH:mm").format(dateTime);
+            groupedData[openKey]!["outTime"] =
+                DateFormat("HH:mm").format(dateTime);
             groupedData[openKey]!["outDateTime"] = dateTime;
           } else {
-            // Orphan "Out" without "In"
             groupedData[key] = {
               "date": date,
               "name": name,
@@ -216,7 +217,7 @@ class _ViewAttendanceState extends State<ViewAttendance> {
         ]);
       });
 
-      String csv = ListToCsvConverter().convert(rows);
+      String csv = const ListToCsvConverter().convert(rows);
 
       Directory? dir;
       if (Platform.isAndroid) {
@@ -225,8 +226,12 @@ class _ViewAttendanceState extends State<ViewAttendance> {
         dir = await getApplicationDocumentsDirectory();
       }
 
-      final file = File(
-          "${dir.path}/attendance_${DateFormat("dd-MM-yyyy").format(DateTime.now())}_${DateTime.now()}.csv");
+
+      final safeTime =
+      DateFormat("yyyy-MM-dd_HH-mm-ss").format(DateTime.now());
+      final file =
+      File("${dir.path}/attendance_$safeTime.csv");
+
       await file.writeAsString(csv);
 
       setState(() {
@@ -235,8 +240,7 @@ class _ViewAttendanceState extends State<ViewAttendance> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-              "attendance_${DateFormat("dd-MM-yyyy").format(DateTime.now())}_${DateTime.now()}.csv saved successfully"),
+          content: Text("attendance_$safeTime.csv saved successfully"),
           backgroundColor: Colors.green,
         ),
       );
@@ -245,7 +249,10 @@ class _ViewAttendanceState extends State<ViewAttendance> {
         _isSaving = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Getting error. Please try after some time"), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text("Getting error $e. Please try after some time"),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }
