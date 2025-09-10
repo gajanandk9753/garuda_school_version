@@ -11,7 +11,6 @@ import 'package:intl/intl.dart';
 
 import '../companyName.dart';
 
-
 class ViewAttendance extends StatefulWidget {
   ViewAttendance({super.key});
 
@@ -27,10 +26,76 @@ class _ViewAttendanceState extends State<ViewAttendance> {
   DateTime? selectedDate;
   late Query _filteredQuery;
 
-  void _toggleFilter(){
+  int? selectedMonth;
+  int? selectedYear;
+
+  void _toggleFilter() {
     setState(() {
       _showFilter = !_showFilter;
     });
+  }
+
+  Future<void> _pickMonthYear(BuildContext context) async {
+    final now = DateTime.now();
+    int tempMonth = selectedMonth ?? now.month;
+    int tempYear = selectedYear ?? now.year;
+
+    await showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: const Text("Choose Month & Year"),
+          content: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              DropdownButton<int>(
+                value: tempMonth,
+                items: List.generate(12, (index) {
+                  return DropdownMenuItem(
+                    value: index + 1,
+                    child: Text(DateFormat.MMMM().format(DateTime(0, index + 1))),
+                  );
+                }),
+                onChanged: (value) {
+                  setState(() {
+                    tempMonth = value!;
+                  });
+                },
+              ),
+              DropdownButton<int>(
+                value: tempYear,
+                items: List.generate(6, (index) {
+                  final year = now.year - 3 + index;
+                  return DropdownMenuItem(
+                    value: year,
+                    child: Text(year.toString()),
+                  );
+                }),
+                onChanged: (value) {
+                  setState(() {
+                    tempYear = value!;
+                  });
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
+            ElevatedButton(
+              onPressed: () {
+                setState(() {
+                  selectedMonth = tempMonth;
+                  selectedYear = tempYear;
+                });
+                Navigator.pop(ctx);
+                _downloadMonthlyReport(); // Now call monthly report
+              },
+              child: const Text("OK"),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   Future<void> _applyFilters() async {
@@ -48,48 +113,33 @@ class _ViewAttendanceState extends State<ViewAttendance> {
     if (selectedDate != null) {
       final startOfDay = DateTime(selectedDate!.year, selectedDate!.month, selectedDate!.day);
       final endOfDay = startOfDay.add(const Duration(days: 1));
-
       query = query
           .where('timestamp', isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay))
           .where('timestamp', isLessThan: Timestamp.fromDate(endOfDay));
     }
+
     setState(() {
       _filteredQuery = query;
       _toggleFilter();
     });
   }
 
-  void _searchStudent(){
-    String name = _searchController.text.trim();
-    String formattedName = "${name[0].toUpperCase() + name.substring(1) }";
-    Query query = FirebaseFirestore.instance
-        .collection(companyName)
-        .doc("checkedStudents")
-        .collection("entries");
-
-    query = query
-        .orderBy('name')
-        .startAt([formattedName])
-        .endAt([formattedName + '\uf8ff']);
-
-    setState(() {
-      _filteredQuery = query;
-    });
+  Future<void> _downloadDailyReport() async {
+    await _downloadData(isMonthly: false);
   }
 
-  Future<Directory> getExternalStoragePublicDirectory(String type) async {
-    const MethodChannel _channel = MethodChannel('plugins.flutter.io/path_provider_android');
-    final String? path = await _channel.invokeMethod<String>(
-      'getStoragePublicDirectory',
-      type,
-    );
-    return Directory(path!);
+  Future<void> _downloadMonthlyReport() async {
+    if (selectedMonth == null || selectedYear == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Please select month & year first")),
+      );
+      return;
+    }
+    await _downloadData(isMonthly: true);
   }
 
-  Future<void> _downloadData() async {
-    setState(() {
-      _isSaving = true;
-    });
+  Future<void> _downloadData({bool isMonthly = false}) async {
+    setState(() => _isSaving = true);
 
     try {
       if (Platform.isAndroid) {
@@ -97,11 +147,8 @@ class _ViewAttendanceState extends State<ViewAttendance> {
             await Permission.manageExternalStorage.isPermanentlyDenied) {
           await Permission.manageExternalStorage.request();
         }
-
         if (!await Permission.manageExternalStorage.isGranted) {
-          setState(() {
-            _isSaving = false;
-          });
+          setState(() => _isSaving = false);
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text("Storage permission denied"),
@@ -112,113 +159,147 @@ class _ViewAttendanceState extends State<ViewAttendance> {
         }
       }
 
-      QuerySnapshot snapshot = await FirebaseFirestore.instance
+      final now = DateTime.now();
+      final int year = selectedYear ?? now.year;
+      final int month = selectedMonth ?? now.month;
+      final int daysInMonth = DateUtils.getDaysInMonth(year, month);
+
+      int endDay;
+      if (!isMonthly && year == now.year && month == now.month) {
+        endDay = now.day; // Use current day for daily report
+      } else {
+        endDay = daysInMonth; // Use full month for monthly report
+      }
+
+      final DateTime startDate = DateTime(year, month, 1);
+      final DateTime endDate = DateTime(year, month, endDay);
+
+      Query query = FirebaseFirestore.instance
           .collection(companyName)
           .doc("checkedStudents")
           .collection("entries")
           .orderBy("timestamp")
-          .get();
+          .where("timestamp", isGreaterThanOrEqualTo: Timestamp.fromDate(startDate))
+          .where("timestamp", isLessThan: Timestamp.fromDate(endDate.add(const Duration(days: 1))));
+
+      QuerySnapshot snapshot = await query.get();
 
       Map<String, Map<String, dynamic>> groupedData = {};
-
       for (var doc in snapshot.docs) {
-        Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
-        Timestamp ts = data["timestamp"];
-        DateTime dateTime = ts.toDate();
-        String date = DateFormat("dd/MM/yyyy").format(dateTime);
+        final data = doc.data() as Map<String, dynamic>;
+        final String empId = data["id"]?.toString() ?? "";
+        final String empName = data["name"]?.toString() ?? "";
+        final DateTime ts = (data["timestamp"] as Timestamp).toDate();
+        final String dayKey = DateFormat("yyyy-MM-dd").format(ts);
+        final String key = "$empId-$dayKey";
 
-        final entryType = data["entryType"];
-        final id = data["id"] ?? "N/A";
-        final name = data["name"] ?? "N/A";
-        final reason = data["reason"] ?? " ";
+        if (!groupedData.containsKey(key)) {
+          groupedData[key] = {
+            "id": empId,
+            "name": empName,
+            "inDateTime": null,
+            "outDateTime": null,
+            "inTime": "",
+            "outTime": ""
+          };
+        }
 
-        String key = "$id-${groupedData.length}";
+        final entryType = (data["entryType"] ?? "").toString();
 
         if (entryType == "In") {
-          groupedData[key] = {
-            "date": date,
-            "name": name,
-            "id": id,
-            "inTime": DateFormat("HH:mm").format(dateTime),
-            "inDateTime": dateTime,
-            "outTime": null,
-            "outDateTime": null,
-            "reason": reason,
-          };
+          final existingIn = groupedData[key]!["inDateTime"] as DateTime?;
+          if (existingIn == null || ts.isBefore(existingIn)) {
+            groupedData[key]!["inDateTime"] = ts;
+            groupedData[key]!["inTime"] = DateFormat.Hm().format(ts);
+          }
         } else if (entryType == "Out") {
-          String? openKey = groupedData.keys.lastWhere(
-                (k) => k.startsWith(id) && groupedData[k]!["outTime"] == null,
-            orElse: () => '',
-          );
-
-          if (openKey.isNotEmpty) {
-            groupedData[openKey]!["outTime"] =
-                DateFormat("HH:mm").format(dateTime);
-            groupedData[openKey]!["outDateTime"] = dateTime;
-          } else {
-            groupedData[key] = {
-              "date": date,
-              "name": name,
-              "id": id,
-              "inTime": null,
-              "inDateTime": null,
-              "outTime": DateFormat("HH:mm").format(dateTime),
-              "outDateTime": dateTime,
-              "reason": reason,
-            };
+          final existingOut = groupedData[key]!["outDateTime"] as DateTime?;
+          if (existingOut == null || ts.isAfter(existingOut)) {
+            groupedData[key]!["outDateTime"] = ts;
+            groupedData[key]!["outTime"] = DateFormat.Hm().format(ts);
           }
         }
       }
 
+      Map<String, String> employeeMap = {};
+      for (var value in groupedData.values) {
+        final id = value["id"]?.toString() ?? "";
+        final name = value["name"]?.toString() ?? "";
+        if (id.isNotEmpty) employeeMap[id] = name;
+      }
+
+      Map<String, int> daysPresent = { for (var id in employeeMap.keys) id: 0 };
+      const int totalWorkingDays = 26;
+
+      List<List<dynamic>> rows = [];
+      rows.add(["Employee Daily Attendance Log Summary (From ${DateFormat('dd MMM').format(startDate)} To ${DateFormat('dd MMM').format(endDate)})"]);
+      rows.add([]);
+      rows.add(["Company Name", companyName]);
+      rows.add(["Month/ Year", "${DateFormat.MMMM().format(DateTime(year, month))} $year"]);
+      rows.add([]);
+
       // Header row
-      List<List<dynamic>> rows = [
-        [
-          "Date",
-          "Name",
-          "Employee Code",
-          "In Time (HH:MM)",
-          "Out Time (HH:MM)",
-          "Total Hours (HH)",
-          "Total Minutes (MM)",
-          "Reason"
-        ]
-      ];
+      List<dynamic> header = ["Employee Name", "Employee ID"];
+      for (int d = 1; d <= endDay; d++) {
+        header.add("Day $d In Time");
+        header.add("Day $d Out Time");
+        header.add("Total working hour(HH:MM)");
+        header.add("Overtime(HH:MM)");
+      }
+      rows.add(header);
 
-      groupedData.forEach((_, value) {
-        String inTime = value["inTime"] ?? "";
-        String outTime = value["outTime"] ?? "";
-        DateTime? inDateTime = value["inDateTime"];
-        DateTime? outDateTime = value["outDateTime"];
-        String reason = value["reason"];
+      // Employee rows with total working hours and overtime
+      final Duration standardShift = const Duration(hours: 8);
+      for (var entry in employeeMap.entries) {
+        final String empId = entry.key;
+        final String empName = entry.value;
+        List<dynamic> row = [empName, empId];
+        for (int d = 1; d <= endDay; d++) {
+          final DateTime dayDate = DateTime(year, month, d);
+          final String dayKey = DateFormat("yyyy-MM-dd").format(dayDate);
+          final String key = "$empId-$dayKey";
 
-        int totalHours = 0;
-        int totalMinutes = 0;
-
-        if (inDateTime != null && outDateTime != null) {
-          try {
-            Duration diff = outDateTime.difference(inDateTime);
-            totalHours = diff.inHours;
-            totalMinutes = diff.inMinutes % 60;
-          } catch (e) {
-            totalHours = 0;
-            totalMinutes = 0;
+          String inTime = "";
+          String outTime = "";
+          String totalWork = "";
+          String overtime = "";
+          if (groupedData.containsKey(key)) {
+            inTime = groupedData[key]!["inTime"] ?? "-";
+            outTime = groupedData[key]!["outTime"] ?? "-";
+            if (inTime.isNotEmpty && outTime.isNotEmpty) {
+              daysPresent[empId] = (daysPresent[empId] ?? 0) + 1;
+              final DateTime inDt = groupedData[key]!["inDateTime"] as DateTime;
+              final DateTime outDt = groupedData[key]!["outDateTime"] as DateTime;
+              if (!outDt.isBefore(inDt)) {
+                final Duration workDur = outDt.difference(inDt);
+                totalWork = "${workDur.inHours.toString().padLeft(2, '0')}:${(workDur.inMinutes % 60).toString().padLeft(2, '0')}";
+                if (workDur > standardShift) {
+                  final Duration ot = workDur - standardShift;
+                  overtime = "${ot.inHours.toString().padLeft(2, '0')}:${(ot.inMinutes % 60).toString().padLeft(2, '0')}";
+                }
+              }
+            }
           }
+          row.add(inTime);
+          row.add(outTime);
+          row.add(totalWork.isEmpty ? "-" : totalWork);
+          row.add(overtime.isEmpty ? "-" : overtime);
         }
+        rows.add(row);
+      }
 
-        rows.add([
-          value["date"],
-          value["name"],
-          value["id"],
-          inTime,
-          outTime,
-          totalHours,
-          totalMinutes,
-          reason
-        ]);
-      });
+      // Monthly summary row
+      if (isMonthly) {
+        rows.add([]);
+        rows.add(["Employee ID", "Employee Name", "Month", "Total Working Days", "Days Present"]);
+        for (var entry in employeeMap.entries) {
+          final String empId = entry.key;
+          final String empName = entry.value;
+          rows.add([empId, empName, "${DateFormat.MMMM().format(DateTime(year, month))} $year", totalWorkingDays, daysPresent[empId]]);
+        }
+      }
 
       String csv = const ListToCsvConverter().convert(rows);
-
       Directory? dir;
       if (Platform.isAndroid) {
         dir = Directory('/storage/emulated/0/Download');
@@ -226,35 +307,77 @@ class _ViewAttendanceState extends State<ViewAttendance> {
         dir = await getApplicationDocumentsDirectory();
       }
 
-
-      final safeTime =
-      DateFormat("yyyy-MM-dd_HH-mm-ss").format(DateTime.now());
-      final file =
-      File("${dir.path}/attendance_$safeTime.csv");
-
+      final safeTime = DateFormat("yyyy-MM-dd_HH-mm-ss").format(DateTime.now());
+      final fileName = isMonthly
+          ? "${companyName} Monthly Attendance Report $safeTime.csv"
+          : "${companyName} Daily Attendance Report $safeTime.csv";
+      final file = File("${dir.path}/$fileName");
       await file.writeAsString(csv);
 
-      setState(() {
-        _isSaving = false;
-      });
-
+      setState(() => _isSaving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("attendance_$safeTime.csv saved successfully"),
-          backgroundColor: Colors.green,
-        ),
+        SnackBar(content: Text("$fileName saved successfully"), backgroundColor: Colors.green),
       );
     } catch (e) {
-      setState(() {
-        _isSaving = false;
-      });
+      setState(() => _isSaving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Getting error $e. Please try after some time"),
-          backgroundColor: Colors.red,
-        ),
+        SnackBar(content: Text("Error while saving: $e"), backgroundColor: Colors.red),
       );
     }
+  }
+
+  void _showDownloadOptions() {
+    String _selectedOption = "Daily";
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return AlertDialog(
+              title: Text("Choose Report Type",
+                  style: GoogleFonts.robotoCondensed(
+                      fontWeight: FontWeight.bold, fontSize: 20)),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  RadioListTile<String>(
+                    title: const Text("Daily Report"),
+                    value: "Daily",
+                    groupValue: _selectedOption,
+                    onChanged: (value) {
+                      setState(() => _selectedOption = value!);
+                    },
+                  ),
+                  RadioListTile<String>(
+                    title: const Text("Monthly Report"),
+                    value: "Monthly",
+                    groupValue: _selectedOption,
+                    onChanged: (value) {
+                      setState(() => _selectedOption = value!);
+                    },
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancel")),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    if (_selectedOption == "Daily") {
+                      _downloadDailyReport();
+                    } else {
+                      _pickMonthYear(context);
+                    }
+                  },
+                  child: const Text("OK"),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -288,7 +411,6 @@ class _ViewAttendanceState extends State<ViewAttendance> {
                       children: [
                         GestureDetector(
                           onTap: () {
-                            // Open a setting bar to add search filters
                             _toggleFilter();
                           },
                           child: Padding(
@@ -317,10 +439,7 @@ class _ViewAttendanceState extends State<ViewAttendance> {
                           child: _isSaving
                               ? CircularProgressIndicator(color: Colors.white,)
                               : IconButton(
-                              onPressed: (){
-                                //Download data in .csv
-                                _downloadData();
-                              },
+                              onPressed: _showDownloadOptions,
                               icon: Icon(Icons.download,color: Colors.blue,size: 28,)
                           ),
                         )
@@ -407,7 +526,7 @@ class _ViewAttendanceState extends State<ViewAttendance> {
               color: Colors.blue
           ),
           onChanged: (value){
-            _searchStudent();
+            // _searchStudent();
           },
         ),
       ),
@@ -475,7 +594,6 @@ class _ViewAttendanceState extends State<ViewAttendance> {
                     borderRadius: BorderRadius.circular(10)
                 ),
                 contentPadding: EdgeInsets.symmetric(horizontal: 12),
-
               ),
             ),
             SizedBox(height: 12),
@@ -608,9 +726,8 @@ class _ViewAttendanceState extends State<ViewAttendance> {
           final entryType = data["entryType"];
           final id = data["id"] ?? "N/A";
           final name = data["name"] ?? "N/A";
-          final reason = data["reason"] ?? " ";
+          final reason = data["reason"] ?? "N/A";
 
-          // Unique session key (id + running index)
           String key = "$id-${groupedData.length}";
 
           if (entryType == "In") {
@@ -625,7 +742,6 @@ class _ViewAttendanceState extends State<ViewAttendance> {
               "reason": reason,
             };
           } else if (entryType == "Out") {
-            // find last open "In" for this ID
             String? openKey = groupedData.keys.lastWhere(
                   (k) => k.startsWith(id) && groupedData[k]!["outTime"] == null,
               orElse: () => '',
@@ -635,7 +751,6 @@ class _ViewAttendanceState extends State<ViewAttendance> {
               groupedData[openKey]!["outTime"] = DateFormat("HH:mm").format(dateTime);
               groupedData[openKey]!["outDateTime"] = dateTime;
             } else {
-              // orphan Out (no matching In)
               groupedData[key] = {
                 "date": date,
                 "name": name,
@@ -682,7 +797,7 @@ class _ViewAttendanceState extends State<ViewAttendance> {
                 DataCell(Text(outTime, style: GoogleFonts.raleway(fontSize: 17))),
                 DataCell(Text(totalHours.toString(), style: GoogleFonts.raleway(fontSize: 17))),
                 DataCell(Text(totalMinutes.toString(), style: GoogleFonts.raleway(fontSize: 17))),
-                DataCell(Text(value["reason"], style: GoogleFonts.raleway(fontSize: 17))),
+                DataCell(Text(value["reason"] ?? "N/A", style: GoogleFonts.raleway(fontSize: 17))),
               ],
             ),
           );
@@ -716,6 +831,4 @@ class _ViewAttendanceState extends State<ViewAttendance> {
       },
     );
   }
-
-
 }

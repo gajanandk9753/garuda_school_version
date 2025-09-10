@@ -96,7 +96,8 @@ class _ScanIdState extends State<ScanIdCheckin> {
   }
 
   Future<void> sendNotification(String fcmToken, String studentName, String entryType) async {
-    const url = 'https://fcm-school-1.onrender.com/send-notification';
+    const url = 'https://fcm-school-1.onrender.com/send-notification'; // dev-databse
+    // const url = 'https://fcm-school-basicdemo.onrender.com/send-notification'; // Prod-database
 
     final response = await http.post(
       Uri.parse(url),
