@@ -28,6 +28,7 @@ class _ViewAttendanceState extends State<ViewAttendance> {
 
   int? selectedMonth;
   int? selectedYear;
+  final int _maxWorkingHours = 8; // The overtime variable
 
   void _toggleFilter() {
     setState(() {
@@ -88,7 +89,7 @@ class _ViewAttendanceState extends State<ViewAttendance> {
                   selectedYear = tempYear;
                 });
                 Navigator.pop(ctx);
-                _downloadMonthlyReport(); // Now call monthly report
+                _downloadMonthlyReport();
               },
               child: const Text("OK"),
             ),
@@ -166,9 +167,9 @@ class _ViewAttendanceState extends State<ViewAttendance> {
 
       int endDay;
       if (!isMonthly && year == now.year && month == now.month) {
-        endDay = now.day; // Use current day for daily report
+        endDay = now.day;
       } else {
-        endDay = daysInMonth; // Use full month for monthly report
+        endDay = daysInMonth;
       }
 
       final DateTime startDate = DateTime(year, month, 1);
@@ -229,73 +230,78 @@ class _ViewAttendanceState extends State<ViewAttendance> {
       }
 
       Map<String, int> daysPresent = { for (var id in employeeMap.keys) id: 0 };
-      const int totalWorkingDays = 26;
+      Map<String, Duration> monthlyOvertime = { for (var id in employeeMap.keys) id: Duration.zero };
+      final int totalWorkingDays = DateUtils.getDaysInMonth(year, month);
+      const int _maxWorkingHours = 8;
 
       List<List<dynamic>> rows = [];
-      rows.add(["Employee Daily Attendance Log Summary (From ${DateFormat('dd MMM').format(startDate)} To ${DateFormat('dd MMM').format(endDate)})"]);
-      rows.add([]);
-      rows.add(["Company Name", companyName]);
-      rows.add(["Month/ Year", "${DateFormat.MMMM().format(DateTime(year, month))} $year"]);
-      rows.add([]);
-
-      // Header row
-      List<dynamic> header = ["Employee Name", "Employee ID"];
-      for (int d = 1; d <= endDay; d++) {
-        header.add("Day $d In Time");
-        header.add("Day $d Out Time");
-        header.add("Total working hour(HH:MM)");
-        header.add("Overtime(HH:MM)");
-      }
-      rows.add(header);
-
-      // Employee rows with total working hours and overtime
-      final Duration standardShift = const Duration(hours: 8);
-      for (var entry in employeeMap.entries) {
-        final String empId = entry.key;
-        final String empName = entry.value;
-        List<dynamic> row = [empName, empId];
-        for (int d = 1; d <= endDay; d++) {
-          final DateTime dayDate = DateTime(year, month, d);
-          final String dayKey = DateFormat("yyyy-MM-dd").format(dayDate);
-          final String key = "$empId-$dayKey";
-
-          String inTime = "";
-          String outTime = "";
-          String totalWork = "";
-          String overtime = "";
-          if (groupedData.containsKey(key)) {
-            inTime = groupedData[key]!["inTime"] ?? "-";
-            outTime = groupedData[key]!["outTime"] ?? "-";
-            if (inTime.isNotEmpty && outTime.isNotEmpty) {
-              daysPresent[empId] = (daysPresent[empId] ?? 0) + 1;
-              final DateTime inDt = groupedData[key]!["inDateTime"] as DateTime;
-              final DateTime outDt = groupedData[key]!["outDateTime"] as DateTime;
-              if (!outDt.isBefore(inDt)) {
-                final Duration workDur = outDt.difference(inDt);
-                totalWork = "${workDur.inHours.toString().padLeft(2, '0')}:${(workDur.inMinutes % 60).toString().padLeft(2, '0')}";
-                if (workDur > standardShift) {
-                  final Duration ot = workDur - standardShift;
-                  overtime = "${ot.inHours.toString().padLeft(2, '0')}:${(ot.inMinutes % 60).toString().padLeft(2, '0')}";
-                }
-              }
-            }
-          }
-          row.add(inTime);
-          row.add(outTime);
-          row.add(totalWork.isEmpty ? "-" : totalWork);
-          row.add(overtime.isEmpty ? "-" : overtime);
-        }
-        rows.add(row);
-      }
-
-      // Monthly summary row
       if (isMonthly) {
+        final Duration standardShift = Duration(hours: _maxWorkingHours);
         rows.add([]);
-        rows.add(["Employee ID", "Employee Name", "Month", "Total Working Days", "Days Present"]);
+        rows.add(["Employee ID", "Employee Name", "Month", "Total Working Days", "Days Present", "Total Overtime(HH:MM)"]);
         for (var entry in employeeMap.entries) {
           final String empId = entry.key;
           final String empName = entry.value;
-          rows.add([empId, empName, "${DateFormat.MMMM().format(DateTime(year, month))} $year", totalWorkingDays, daysPresent[empId]]);
+          final Duration ot = monthlyOvertime[empId] ?? Duration.zero;
+          final String overtimeStr = "${ot.inHours.toString().padLeft(2, '0')}:${(ot.inMinutes % 60).toString().padLeft(2, '0')}";
+          rows.add([empId, empName, "${DateFormat.MMMM().format(DateTime(year, month))} $year", totalWorkingDays, daysPresent[empId], overtimeStr]);
+        }
+      }
+      else {
+        // Daily report
+        rows.add(["Employee Daily Attendance Log Summary (From ${DateFormat('dd MMM').format(startDate)} To ${DateFormat('dd MMM').format(endDate)})"]);
+        rows.add([]);
+        rows.add(["Company Name", companyName]);
+        rows.add(["Month/ Year", "${DateFormat.MMMM().format(DateTime(year, month))} $year"]);
+        rows.add([]);
+
+        List<dynamic> header = ["Employee Name", "Employee ID"];
+        for (int d = 1; d <= endDay; d++) {
+          header.add("Day $d In Time");
+          header.add("Day $d Out Time");
+          header.add("Total working hour(HH:MM)");
+          header.add("Total overtime hour(HH:MM)");
+        }
+        rows.add(header);
+
+        final Duration standardShift = Duration(hours: _maxWorkingHours);
+        for (var entry in employeeMap.entries) {
+          final String empId = entry.key;
+          final String empName = entry.value;
+          List<dynamic> row = [empName, empId];
+
+          for (int d = 1; d <= endDay; d++) {
+            final DateTime dayDate = DateTime(year, month, d);
+            final String dayKey = DateFormat("yyyy-MM-dd").format(dayDate);
+            final String key = "$empId-$dayKey";
+
+            String inTime = "";
+            String outTime = "";
+            String totalWork = "";
+            String overtime = "";
+            if (groupedData.containsKey(key)) {
+              inTime = groupedData[key]!["inTime"] ?? "-";
+              outTime = groupedData[key]!["outTime"] ?? "-";
+              if (inTime.isNotEmpty && outTime.isNotEmpty) {
+                daysPresent[empId] = (daysPresent[empId] ?? 0) + 1;
+                final DateTime inDt = groupedData[key]!["inDateTime"] as DateTime;
+                final DateTime outDt = groupedData[key]!["outDateTime"] as DateTime;
+                if (!outDt.isBefore(inDt)) {
+                  final Duration workDur = outDt.difference(inDt);
+                  totalWork = "${workDur.inHours.toString().padLeft(2, '0')}:${(workDur.inMinutes % 60).toString().padLeft(2, '0')}";
+                  if (workDur > standardShift) {
+                    final Duration ot = workDur - standardShift;
+                    overtime = "${ot.inHours.toString().padLeft(2, '0')}:${(ot.inMinutes % 60).toString().padLeft(2, '0')}";
+                  }
+                }
+              }
+            }
+            row.add(inTime);
+            row.add(outTime);
+            row.add(totalWork.isEmpty ? "-" : totalWork);
+            row.add(overtime.isEmpty ? "-" : overtime);
+          }
+          rows.add(row);
         }
       }
 
