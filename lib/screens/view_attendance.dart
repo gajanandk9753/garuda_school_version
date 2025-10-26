@@ -9,7 +9,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:school_guardian/custom/custom_container.dart';
 import 'package:intl/intl.dart';
 
-import '../companyName.dart';
+import '../../../companyName.dart';
 
 class ViewAttendance extends StatefulWidget {
   ViewAttendance({super.key});
@@ -29,6 +29,21 @@ class _ViewAttendanceState extends State<ViewAttendance> {
   int? selectedMonth;
   int? selectedYear;
   final int _maxWorkingHours = 8; // The overtime variable
+
+  void _searchStudent(){
+    String name = _searchController.text.trim();
+    String formattedName = "${name[0].toUpperCase() + name.substring(1) }";
+    Query query = FirebaseFirestore.instance.collection(companyName).doc("checkedStudents").collection("entries");
+
+    query = query
+        .orderBy('name')
+        .startAt([formattedName])
+        .endAt([formattedName + '\uf8ff']);
+
+    setState(() {
+      _filteredQuery = query;
+    });
+  }
 
   void _toggleFilter() {
     setState(() {
@@ -185,58 +200,95 @@ class _ViewAttendanceState extends State<ViewAttendance> {
 
       QuerySnapshot snapshot = await query.get();
 
-      Map<String, Map<String, dynamic>> groupedData = {};
+      Map<String, List<Map<String, dynamic>>> shiftData = {};
       for (var doc in snapshot.docs) {
         final data = doc.data() as Map<String, dynamic>;
         final String empId = data["id"]?.toString() ?? "";
         final String empName = data["name"]?.toString() ?? "";
         final DateTime ts = (data["timestamp"] as Timestamp).toDate();
-        final String dayKey = DateFormat("yyyy-MM-dd").format(ts);
-        final String key = "$empId-$dayKey";
+        final String entryType = data["entryType"]?.toString() ?? "";
 
-        if (!groupedData.containsKey(key)) {
-          groupedData[key] = {
-            "id": empId,
-            "name": empName,
-            "inDateTime": null,
-            "outDateTime": null,
-            "inTime": "",
-            "outTime": ""
-          };
+        if (!shiftData.containsKey(empId)) {
+          shiftData[empId] = [];
         }
 
-        final entryType = (data["entryType"] ?? "").toString();
-
-        if (entryType == "In") {
-          final existingIn = groupedData[key]!["inDateTime"] as DateTime?;
-          if (existingIn == null || ts.isBefore(existingIn)) {
-            groupedData[key]!["inDateTime"] = ts;
-            groupedData[key]!["inTime"] = DateFormat.Hm().format(ts);
-          }
-        } else if (entryType == "Out") {
-          final existingOut = groupedData[key]!["outDateTime"] as DateTime?;
-          if (existingOut == null || ts.isAfter(existingOut)) {
-            groupedData[key]!["outDateTime"] = ts;
-            groupedData[key]!["outTime"] = DateFormat.Hm().format(ts);
-          }
-        }
+        shiftData[empId]!.add({
+          "timestamp": ts,
+          "entryType": entryType,
+          "name": empName,
+        });
       }
 
+      Map<String, Map<String, dynamic>> groupedData = {};
       Map<String, String> employeeMap = {};
-      for (var value in groupedData.values) {
-        final id = value["id"]?.toString() ?? "";
-        final name = value["name"]?.toString() ?? "";
-        if (id.isNotEmpty) employeeMap[id] = name;
+
+      for (var empId in shiftData.keys) {
+        final entries = shiftData[empId]!;
+        entries.sort((a, b) => a["timestamp"].compareTo(b["timestamp"]));
+
+        DateTime? lastInTime;
+        Map<String, dynamic>? currentShift;
+
+        for (var entry in entries) {
+          final DateTime ts = entry["timestamp"];
+          final String entryType = entry["entryType"];
+          final String empName = entry["name"];
+
+          if (entryType == "In") {
+            if (currentShift != null && lastInTime != null) {
+              final String shiftKey = "$empId-${lastInTime.millisecondsSinceEpoch}";
+              groupedData[shiftKey] = currentShift;
+            }
+            currentShift = {
+              "id": empId,
+              "name": empName,
+              "inDateTime": ts,
+              "inTime": DateFormat.Hm().format(ts),
+              "outDateTime": null,
+              "outTime": "",
+              "shiftDate": DateFormat("yyyy-MM-dd").format(ts),
+            };
+            lastInTime = ts;
+          } else if (entryType == "Out" && currentShift != null && lastInTime != null) {
+            final Duration timeSinceIn = ts.difference(lastInTime);
+            if (timeSinceIn.inHours <= 24) {
+              currentShift["outDateTime"] = ts;
+              currentShift["outTime"] = DateFormat.Hm().format(ts);
+              final String shiftKey = "$empId-${lastInTime.millisecondsSinceEpoch}";
+              groupedData[shiftKey] = currentShift;
+              currentShift = null;
+              lastInTime = null;
+            }
+          }
+          employeeMap[empId] = empName;
+        }
+
+        if (currentShift != null && lastInTime != null) {
+          final String shiftKey = "$empId-${lastInTime.millisecondsSinceEpoch}";
+          groupedData[shiftKey] = currentShift;
+        }
       }
 
       Map<String, int> daysPresent = { for (var id in employeeMap.keys) id: 0 };
       Map<String, Duration> monthlyOvertime = { for (var id in employeeMap.keys) id: Duration.zero };
       final int totalWorkingDays = DateUtils.getDaysInMonth(year, month);
-      const int _maxWorkingHours = 8;
 
       List<List<dynamic>> rows = [];
       if (isMonthly) {
         final Duration standardShift = Duration(hours: _maxWorkingHours);
+        for (var entry in groupedData.values) {
+          final String empId = entry["id"];
+          final DateTime? inDt = entry["inDateTime"];
+          final DateTime? outDt = entry["outDateTime"];
+          if (inDt != null && outDt != null && !outDt.isBefore(inDt)) {
+            daysPresent[empId] = (daysPresent[empId] ?? 0) + 1;
+            final Duration workDur = outDt.difference(inDt);
+            if (workDur > standardShift) {
+              monthlyOvertime[empId] = (monthlyOvertime[empId] ?? Duration.zero) + (workDur - standardShift);
+            }
+          }
+        }
+
         rows.add([]);
         rows.add(["Employee ID", "Employee Name", "Month", "Total Working Days", "Days Present", "Total Overtime(HH:MM)"]);
         for (var entry in employeeMap.entries) {
@@ -246,9 +298,7 @@ class _ViewAttendanceState extends State<ViewAttendance> {
           final String overtimeStr = "${ot.inHours.toString().padLeft(2, '0')}:${(ot.inMinutes % 60).toString().padLeft(2, '0')}";
           rows.add([empId, empName, "${DateFormat.MMMM().format(DateTime(year, month))} $year", totalWorkingDays, daysPresent[empId], overtimeStr]);
         }
-      }
-      else {
-        // Daily report
+      } else {
         rows.add(["Employee Daily Attendance Log Summary (From ${DateFormat('dd MMM').format(startDate)} To ${DateFormat('dd MMM').format(endDate)})"]);
         rows.add([]);
         rows.add(["Company Name", companyName]);
@@ -265,27 +315,32 @@ class _ViewAttendanceState extends State<ViewAttendance> {
         rows.add(header);
 
         final Duration standardShift = Duration(hours: _maxWorkingHours);
-        for (var entry in employeeMap.entries) {
-          final String empId = entry.key;
-          final String empName = entry.value;
+        for (var empEntry in employeeMap.entries) {
+          final String empId = empEntry.key;
+          final String empName = empEntry.value;
           List<dynamic> row = [empName, empId];
 
           for (int d = 1; d <= endDay; d++) {
             final DateTime dayDate = DateTime(year, month, d);
             final String dayKey = DateFormat("yyyy-MM-dd").format(dayDate);
-            final String key = "$empId-$dayKey";
+            String inTime = "-";
+            String outTime = "-";
+            String totalWork = "-";
+            String overtime = "-";
 
-            String inTime = "";
-            String outTime = "";
-            String totalWork = "";
-            String overtime = "";
-            if (groupedData.containsKey(key)) {
-              inTime = groupedData[key]!["inTime"] ?? "-";
-              outTime = groupedData[key]!["outTime"] ?? "-";
+            final shiftsOnDay = groupedData.entries.where((entry) {
+              final shift = entry.value;
+              final DateTime? inDt = shift["inDateTime"];
+              return inDt != null && DateFormat("yyyy-MM-dd").format(inDt) == dayKey;
+            }).toList();
+
+            if (shiftsOnDay.isNotEmpty) {
+              final shift = shiftsOnDay.first.value;
+              inTime = shift["inTime"] ?? "-";
+              outTime = shift["outTime"] ?? "-";
               if (inTime.isNotEmpty && outTime.isNotEmpty) {
-                daysPresent[empId] = (daysPresent[empId] ?? 0) + 1;
-                final DateTime inDt = groupedData[key]!["inDateTime"] as DateTime;
-                final DateTime outDt = groupedData[key]!["outDateTime"] as DateTime;
+                final DateTime inDt = shift["inDateTime"] as DateTime;
+                final DateTime outDt = shift["outDateTime"] as DateTime;
                 if (!outDt.isBefore(inDt)) {
                   final Duration workDur = outDt.difference(inDt);
                   totalWork = "${workDur.inHours.toString().padLeft(2, '0')}:${(workDur.inMinutes % 60).toString().padLeft(2, '0')}";
@@ -298,8 +353,8 @@ class _ViewAttendanceState extends State<ViewAttendance> {
             }
             row.add(inTime);
             row.add(outTime);
-            row.add(totalWork.isEmpty ? "-" : totalWork);
-            row.add(overtime.isEmpty ? "-" : overtime);
+            row.add(totalWork);
+            row.add(overtime);
           }
           rows.add(row);
         }
@@ -532,7 +587,7 @@ class _ViewAttendanceState extends State<ViewAttendance> {
               color: Colors.blue
           ),
           onChanged: (value){
-            // _searchStudent();
+            _searchStudent();
           },
         ),
       ),
